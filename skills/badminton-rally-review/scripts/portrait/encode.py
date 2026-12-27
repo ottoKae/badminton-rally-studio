@@ -93,6 +93,32 @@ def _chapters(directory, plan):
             f.write(f"[CHAPTER]\nTIMEBASE=1/60\nSTART={c['frame']}\nEND={c['end']}\ntitle={name}\n")
 
 
+def _phone_view(source, clips, args, graph, index):
+    # Match the unlabelled corner to every original frame, including half-speed replays.
+    clean = source.with_name('clean.mp4')
+    if not clean.is_file():
+        raise FileNotFoundError('The phone edit needs clean.mp4 beside the horizontal trail')
+    for i,c in enumerate(clips):
+        start, n, ratio = c['first'], c['length'], c['speed']
+        if start:
+            args += ['-ss', f'{(800*start-16)/48000:.8f}']
+        if i:
+            args += ['-t', f'{(n+3)/60:.8f}']
+        args += ['-threads', '2', '-i', str(clean)]
+        graph.append(f'[{index+i}:v]trim=end_frame={n},crop=224:108:0:0,scale=126:60:flags=lanczos,'
+                     f'setsar=1,format=yuv420p,settb=1/60,setpts=N*{ratio},tpad=stop=4:stop_mode=clone,'
+                     f'fps=60,trim=end_frame={n*ratio},settb=1/60,setpts=N[corner{i}]')
+    index += len(clips)
+    args += ['-framerate','60','-i','shade.png','-framerate','60','-i','feather.png']
+    graph += [
+        ''.join(f'[corner{i}]' for i in range(len(clips))) + f'concat=n={len(clips)}:v=1:a=0,settb=1/60,setpts=N[patch]',
+        '[game][patch]overlay=0:0:shortest=1,split=3[edge][seam][court]',
+        '[edge]pad=1080:768:0:160,fillborders=top=160:mode=smear,crop=1080:216:0:0,gblur=sigma=18[sky]',
+        f'[seam]crop=1080:56:0:0[strip];[strip][{index+1}:v]alphamerge[fade]',
+        f'[sky][fade]overlay=0:160[ceiling];[court]crop=1080:552:0:56[field]',
+        f'[ceiling][field]vstack=shortest=1[view];[view][{index}:v]overlay=0:0[hero]']
+
+
 def encode(source: Path, movie: Path, plan: dict, directory: Path, software: bool = False):
     source, movie, directory = source.resolve(), movie.resolve(), directory.resolve()
     if movie.parent != directory or movie == source:
@@ -145,15 +171,18 @@ def encode(source: Path, movie: Path, plan: dict, directory: Path, software: boo
         args += ['-i', str(path)]
     closing_index = idx+3+len(replay)
     args += ['-framerate','60','-i','closing.png']
-    bottom = layout.FOOTER - layout.lift(plan)
-    top = bottom-layout.TOP
+    inset = layout.panel_top(plan)
+    bottom = layout.footer_top(plan)
+    top = bottom-inset
+    height = layout.H-inset
+    tail = height-layout.TRACK_H-(layout.track_y(plan)-inset)
     footer = layout.track_y(plan) - bottom
     h = layout.TRACK_H
     freeze,begin,finish = closing_frames(plan)
     u = f'clip((t*60-{begin})/{finish-begin},0,1)'
     # Half a cosine gives zero velocity at both ends. Move only the summary,
     # keeping the chapter ruler and its time cursor locked to the frame.
-    y = f'{layout.TOP}/2*(1+cos(PI*{u}))'
+    y = f'{inset}/2*(1+cos(PI*{u}))'
     graph += [
         ''.join(f'[v{i}][a{i}]' for i in range(idx)) + f'concat=n={idx}:v=1:a=1[raw][pcm]',
         f'[raw]settb=1/60,setpts=N,trim=end_frame={freeze+1},tpad=stop={total-freeze-1}:stop_mode=clone[game]',
@@ -161,15 +190,26 @@ def encode(source: Path, movie: Path, plan: dict, directory: Path, software: boo
         f'[{idx}:v]settb=1/60,setpts=N,setsar=1,split[local][nav]',
         '[local]crop=1080:8:0:0[bar]',
         f'[nav]crop=1080:{h}:0:8[progress]',
-        f'[{idx+1}:v]scale=1080:1304:out_color_matrix=bt709:flags=lanczos,format=yuv420p,'
-        f'setsar=1,fps=60:round=near,trim=end_frame={total},settb=1/60,setpts=N,split=3[above][labels][below]',
+    ]
+    hero = 'game'
+    if layout.is_phone(plan):
+        _phone_view(source, clips, args, graph, closing_index+1)
+        hero = 'hero'
+    split = 'split=3[above][labels][below]' if tail else 'split[above][labels]'
+    stack = '[scene][legend][progress][bottom]vstack=inputs=4' if tail else '[scene][legend][progress]vstack=inputs=3'
+    graph += [
+        f'[{idx+1}:v]scale=1080:{height}:out_color_matrix=bt709:flags=lanczos,format=yuv420p,'
+        f'setsar=1,fps=60:round=near,trim=end_frame={total},settb=1/60,setpts=N,{split}',
         f'[above]crop=1080:{top}:0:0[page]',
         f'[labels]crop=1080:{footer}:0:{top}[legend]',
-        f'[below]crop=1080:{1304-top-footer-h}:0:{top+footer+h}[bottom]',
-        '[game][bar][page]vstack=inputs=3:shortest=1,settb=1/60,setpts=N[body]',
+    ]
+    if tail:
+        graph.append(f'[below]crop=1080:{tail}:0:{top+footer+h}[bottom]')
+    graph += [
+        f'[{hero}][bar][page]vstack=inputs=3:shortest=1,settb=1/60,setpts=N[body]',
         f'[{closing_index}:v]scale=1080:{bottom}:out_color_matrix=bt709,setsar=1,format=yuva420p[closing]',
         f"[body][closing]overlay=x=0:y='{y}':eval=frame:enable='gte(t*60,{begin})':repeatlast=1[scene]",
-        '[scene][legend][progress][bottom]vstack=inputs=4:shortest=1,settb=1/60,setpts=N,setsar=1[out]']
+        f'{stack}:shortest=1,settb=1/60,setpts=N,setsar=1[out]']
     (directory / 'graph.txt').write_text(';\n'.join(graph), encoding='utf8')
     args += ['-filter_complex_threads', '5', '-/filter_complex', 'graph.txt', '-map', '[out]',
              '-map', '[audio]', '-map_metadata', str(idx+2), '-map_chapters', str(idx+2)]

@@ -18,7 +18,24 @@ def lift(plan):
     # No layout key means an older archive. Its original artwork must still verify.
     return {'classic': 0, 'channels': 220}[plan.get('layout', 'classic')]
 
+def is_phone(plan):
+    return plan.get('layout') in ('phone', 'phone-channels')
+
+def panel_top(plan):
+    if is_phone(plan):
+        from . import phone
+        return phone.TOP
+    return TOP
+
+def footer_top(plan):
+    if is_phone(plan):
+        from . import phone
+        return phone.footer(plan)
+    return FOOTER - lift(plan)
+
 def track_y(plan):
+    if is_phone(plan):
+        return H - TRACK_H
     return TRACK_Y - lift(plan)
 
 def _y(y):
@@ -322,6 +339,9 @@ def closing(im,directory):
 
 def render(plan,directory):
     global g,pic,data,overflow,shift
+    if is_phone(plan):
+        from . import phone
+        return phone.render(plan, directory)
     shift = lift(plan)
     overflow=[];records.clear();data=plan
     (directory/'assets').mkdir(exist_ok=True)

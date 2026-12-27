@@ -51,19 +51,21 @@ def main():
         parser.error("Choose a directory outside the archive")
     out.mkdir(parents=True, exist_ok=False)
     import render
-    from portrait import check, layout, render_edit
+    from portrait import check, layout, render_edit, render_pair
     from report import make
     plan = read(m / "portrait/plan.json")
     if a.action == "channels":
         # Use the verified, already tracked landscape cut. Keep the archived plan intact.
-        plan.update(layout="channels", cover_frame=a.cover_frame)
+        plan.update(layout="phone", cover_frame=a.cover_frame)
         with TemporaryDirectory(prefix="rally-", dir=out) as tmp:
             job = Path(tmp)
-            render_edit(plan, job, out, a.software, source=m / "final/trail.mp4")
-            for name in ("verification.json", "shortened.json", "plan.json"):
-                (out / name).write_bytes((job / name).read_bytes())
-            if read(job / "shortened.json"):
-                raise ValueError("Shortened captions. Check the font and text length")
+            render_pair(plan, job, out, a.software, source=m / "final/trail.mp4")
+            for sub in (Path("."), Path("channels")):
+                (out / sub).mkdir(exist_ok=True)
+                for name in ("verification.json", "shortened.json", "plan.json", "layout.json"):
+                    (out / sub / name).write_bytes((job / sub / name).read_bytes())
+                if read(job / sub / "shortened.json"):
+                    raise ValueError("Shortened captions. Check the font and text length")
         return
     original = read(m / "video/timeline.json")
     rows, count = render.timeline(m / "plan")

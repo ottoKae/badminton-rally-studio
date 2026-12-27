@@ -14,7 +14,7 @@ from .plan import closing_frames
 
 def _samples(path, indices, mobile):
     # Downscale the composition by exactly 4 so that neither the 608px game
-    # nor the 1304px panel includes pixels from the progress strip.
+    # nor the commentary panel includes pixels from the progress strip.
     height = 480 if mobile else 152
     order = sorted(set(indices))
     terms = [f'eq(n,{i})' for i in order]
@@ -106,20 +106,26 @@ def _check(source, movie, plan, directory, report):
     report.update(decoded_frames=count, source_frames=n)
     if count != total or n != main:
         raise ValueError('Incorrect decoded frame count')
-    court = report['court'] = [[i, j, _rho(originals[i], frames[j][:152])] for i, j in pairs]
+    start = layout.panel_top(plan)//4
+    field = slice(start-154,start-2)
+    # Skip the ceiling transition and the removed scoreboard in the phone artwork.
+    skip = 16 if layout.is_phone(plan) else 0
+    court = report['court'] = [[i,j,_rho(originals[i][skip:],frames[j][field][skip:])] for i,j in pairs]
     graphics = report['graphics'] = []
     y = layout.track_y(plan)//4
     h = layout.TRACK_H//4
-    static = np.ones(326,dtype=bool)
-    static[y-154:y-154+h] = False
+    static = np.ones(480-start,dtype=bool)
+    static[y-start:y-start+h] = False
     for p in panels:
         with Image.open(directory / p['pic']) as image:
-            ref = np.asarray(image.convert('L').resize((270, 326), Image.Resampling.BOX))
-        graphics.append([p['start'], p['pic'], _rho(ref[static], frames[p['start']][154:][static])])
+            ref = np.asarray(image.convert('L').resize((270, 480-start), Image.Resampling.BOX))
+        graphics.append([p['start'], p['pic'], _rho(ref[static], frames[p['start']][start:][static])])
     # Locate the moving white playhead on the rendered full-width ruler.
     report['navigation'] = []
     margin = layout.H - layout.track_y(plan) - layout.TRACK_H
     report.update(track_y=y*4, bottom_margin=margin)
+    if layout.is_phone(plan) and margin != 0:
+        raise ValueError('The phone timeline must end at the bottom edge')
     if plan.get('layout') == 'channels':
         if margin != 280:
             raise ValueError('Unexpected bottom margin for Channels')
@@ -136,18 +142,18 @@ def _check(source, movie, plan, directory, report):
         if abs(x-target)>5:
             raise ValueError(f'Incorrect playhead position at {frame}: {x} vs {target}')
     with Image.open(directory/'closing.png') as image:
-        sheet = np.asarray(image.convert('L').resize((270,(layout.FOOTER-layout.lift(plan))//4),Image.Resampling.BOX))
+        sheet = np.asarray(image.convert('L').resize((270,layout.footer_top(plan)//4),Image.Resampling.BOX))
     transitions = report['closing'] = []
     for frame in animation:
         phase = min(1,(frame-begin)/(finish-begin))
-        row = int(round(layout.TOP/8*(1+np.cos(np.pi*phase))))
+        row = int(round(layout.panel_top(plan)/8*(1+np.cos(np.pi*phase))))
         actual = frames[frame][:len(sheet)]
         # Search +/- 1 downsampled row for the 4:2:0 overlay rounding.
         match = max(_rho(actual[z:],sheet[:len(sheet)-z]) for z in range(max(0,row-1),row+2))
         transitions.append(dict(frame=frame,y=row*4,match=match))
         if match<.93:
             raise ValueError(f'Incorrect closing transition at frame {frame}: {match}')
-    report['freeze'] = _rho(frames[begin][:152],frames[freeze][:152])
+    report['freeze'] = _rho(frames[begin][field],frames[freeze][field])
     if report['freeze']<.99 or transitions[-1]['match']<.985:
         raise ValueError('The court must freeze and the closing panel must hold')
     report['minimum_court'] = min(x[-1] for x in court)

@@ -44,7 +44,7 @@ def main():
         call('render.py',src,job/'plan',tr,job/'video',out,*(['--software'] if a.software else []))
     if a.action in ('build','verify'):
         call('verify.py',src,job/'video',out,job/'checks')
-    if a.action=='verify' and not a.no_mobile and (out/'trail-mobile.mp4').exists():
+    if a.action=='verify' and not a.no_mobile and ((job/'mobile/plan.json').exists() or (out/'trail-mobile.mp4').exists() or (out/'trail-channels.mp4').exists()):
         from portrait import recheck
         recheck(job/'mobile',out)
     if a.action in ('publish','build'):
@@ -52,9 +52,11 @@ def main():
         data = make(src,session,job/'video',out)
         if not a.no_mobile and (a.action=='publish' or (session/'review.csv').is_file()):
             from portrait import publish
-            publish(data,job/'mobile',out,a.software)
+            paired=publish(data,job/'mobile',out,a.software)
             page=out/'review.html'
             html=page.read_text(encoding='utf8')
             links='<a href="mobile-review.html">手机复盘与跳转 ↗</a>　<a href="trail-mobile.mp4">竖版视频 ↗</a>'
+            if paired:
+                links+='　<a href="channels-review.html">视频号复盘 ↗</a>　<a href="trail-channels.mp4">视频号视频 ↗</a>'
             page.write_text(html.replace('<!--MOBILE-->',links),encoding='utf8')
 if __name__=='__main__':main()
