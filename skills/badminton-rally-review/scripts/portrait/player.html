@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>羽毛球复盘 · 精彩回合</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--bg:#102c2a;--lime:#dbf871;--gold:#ffda70;--muted:#add1c9}
+body{margin:0;min-height:100vh;min-height:100svh;display:grid;place-items:center;background:#071b1a;color:#f5fbf8;
+ font:15px/1.3 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums;
+ --safe:env(safe-area-inset-bottom,0px);--top:env(safe-area-inset-top,0px);padding:var(--top) 0 var(--safe)}
+main{width:min(100vw,540px);background:var(--bg);border-radius:14px;overflow:hidden}
+#stage{position:relative;height:max(280px,calc(100vh - 220px));height:max(280px,calc(100svh - 220px - var(--safe) - var(--top)));max-height:min(177.7778vw,960px);aspect-ratio:9/16;margin:auto;background:#061615;overflow:hidden}
+video{display:block;width:100%;height:100%;cursor:pointer}
+#rail{position:absolute;left:0;right:0;top:95.625%;height:1.25%;background:#102c2a;pointer-events:none}
+#rail i,.shade{position:absolute;top:0;bottom:0}
+.shade{left:var(--at);right:0;background:#071b1a96}
+.tick{width:3px;margin-left:-1.5px;background:#ffca53;box-shadow:0 0 0 1px #35270f;transform:scaleY(1.3)}
+#rail::after{content:"";position:absolute;left:var(--at);top:50%;transform:translate(-50%,-50%);border-radius:50%;height:13px;width:13px;background:white;box-shadow:0 0 0 2px #102c2a}
+#seek{position:absolute;left:0;right:0;bottom:0;height:max(44px,6%);touch-action:none;cursor:ew-resize;user-select:none}
+#seek:focus-visible{outline:2px solid white;outline-offset:-2px}
+#preview{display:none;position:absolute;left:clamp(53px,var(--at),100% - 53px);bottom:100%;transform:translateX(-50%);background:#061615ed;color:#fff;padding:7px 10px;border-radius:6px;font-weight:650;white-space:nowrap;font-size:14px}
+#seek.dragging #preview,#seek:focus-visible #preview{display:block}
+#controls:not([hidden]){display:flex;align-items:center;gap:2px;background:#0b211e;padding:0 6px}
+#controls button,#rate{min-width:44px;min-height:44px;display:grid;place-items:center}
+#controls svg{width:21px;height:21px;fill:currentColor}
+#play{color:var(--lime)}
+#clock{flex:1;font-size:14px;white-space:nowrap}
+#rate{border:0;font:inherit;background:#0b211e;color:var(--muted);cursor:pointer}
+nav{display:grid;gap:7px;padding:6px 12px 0;grid-auto-columns:1fr;grid-auto-flow:column}
+button{background:none;color:inherit;border:0;cursor:pointer;font:inherit;touch-action:manipulation;min-width:0;min-height:46px;padding:0}
+button:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
+button:active{filter:brightness(1.3)}
+small{display:block;color:var(--muted);font-size:13px}
+#sections button{font-weight:650;color:var(--muted)}
+#sections span::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:2px;background:var(--color)}
+#sections [aria-current],#sections [aria-current] small{color:var(--color)}
+#stars{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr));padding-bottom:12px}
+#stars button{display:flex;align-items:center;gap:10px;text-align:left;border-radius:9px;background:#193b37;padding:5px 10px;border:1px solid #3b5a54}
+#stars b{white-space:nowrap;color:var(--gold);font-size:16px}
+#stars span{font-weight:600;font-size:14px}
+#stars [aria-current]{background:#314538;border-color:var(--gold)}
+#stars button:only-child{grid-column:1/-1;justify-content:center}
+#fallback:not([hidden]){display:block;padding:14px;color:var(--gold);font-size:14px}
+input{display:block;width:100%;margin-top:8px}
+@media(max-width:370px){#stars button{gap:6px;padding-inline:6px}#stars span{font-size:13px}}
+@media(max-width:540px){main{border-radius:0}}
+@media(orientation:landscape) and (max-height:560px){
+ main{display:flex;align-items:center;width:min(100vw,760px);padding-inline:env(safe-area-inset-left,0px) env(safe-area-inset-right,0px)}
+ #stage{height:min(100svh,62vw)}section{flex:1}
+}
+</style>
+<main>
+  <div id="stage">
+    <video controls playsinline preload="metadata" aria-label="羽毛球竖版复盘"></video>
+    <div id="rail" aria-hidden="true"></div>
+    <div id="seek" tabindex="0" role="slider" aria-label="播放进度，拖动或按方向键定位" aria-valuemin="0">
+      <output id="preview"></output>
+    </div>
+  </div>
+  <section>
+    <label id="fallback" hidden>浏览器无法打开同目录的成片。请选择 <strong></strong>。
+      <input type="file" accept="video/mp4,.mp4">
+    </label>
+    <div id="controls">
+      <button id="play" aria-label="播放">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3L21 12L5 21Z"/></svg>
+      </button>
+      <span id="clock"></span>
+      <select id="rate" aria-label="播放速度">
+        <option value="0.5">0.5×</option><option value="1" selected>1×</option>
+        <option value="1.5">1.5×</option><option value="2">2×</option>
+      </select>
+      <button id="sound" aria-label="静音">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8H6L13 3V21L6 16H2Z"/>
+          <path id="waves" fill="none" stroke="currentColor" stroke-width="2" d="M16 8Q20 12 16 16M19 5Q26 12 19 19"/>
+        </svg>
+      </button>
+      <button id="full" aria-label="全屏">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15"/></svg>
+      </button>
+    </div>
+    <nav id="sections" aria-label="按章节跳转"></nav>
+    <nav id="stars" aria-label="精彩回合"></nav>
+  </section>
+</main>
+<script>
+const data=DATA_JSON;
+const video=document.querySelector('video'), fallback=document.querySelector('#fallback');
+fallback.querySelector('strong').textContent=data.video;
+const sections=document.querySelector('#sections'), stars=document.querySelector('#stars');
+const el=id=>document.getElementById(id);
+const rail=el('rail'),stage=el('stage'),seek=el('seek'),controls=el('controls');
+const tones={'球路':'#dbf871','分析':'#56dacc','慢放':'#c0acff','总结':'#ffad85'};
+const percent=frame=>100*frame/data.total+'%';
+video.controls=false;
+seek.setAttribute('aria-valuemax',data.total-1);
+for(const {frame,end,title} of data.sections){
+  const segment=document.createElement('i');
+  segment.className='segment';
+  Object.assign(segment.style,{left:percent(frame),width:percent(end-frame),background:tones[title]});
+  rail.append(segment);
+}
+const shade=document.createElement('span');
+shade.className='shade';
+rail.append(shade);
+for(const {frame} of data.stars){
+  const mark=document.createElement('i');
+  mark.className='tick';
+  mark.style.left=percent(frame);
+  rail.append(mark);
+}
+function stamp(frame){
+  const s=Math.floor(frame/60);
+  return [Math.floor(s/60),s%60].map(x=>String(x).padStart(2,'0')).join(':');
+}
+function addButton(parent,item){
+  const btn=document.createElement('button'), text=document.createElement('span'), time=document.createElement('small');
+  if(parent===stars){
+    const n=document.createElement('b');
+    n.textContent='★ '+String(item.number).padStart(2,'0');
+    btn.append(n);
+    btn.setAttribute('aria-label','第 '+item.number+' 回合 '+item.title+' '+stamp(item.frame));
+  }else btn.style.setProperty('--color',tones[item.title]);
+  text.textContent=item.title;
+  time.textContent=stamp(item.frame);
+  text.append(time);
+  btn.append(text);
+  btn.onclick=()=>{
+    if(video.error){fallback.querySelector('input').click();return}
+    jump(item.frame);
+    play();
+  };
+  parent.append(btn);
+  return {btn,item};
+}
+const buttons=[...data.sections.map(x=>addButton(sections,x)),...data.stars.map(x=>addButton(stars,x))];
+const bound=f=>Math.min(data.total-1,Math.max(0,Math.floor(f)));
+const current=()=>bound(video.currentTime*60+.001);
+let drag=null,pending=null;
+function display(frame){
+  const time=stamp(frame);
+  const segment=data.sections.find(s=>s.frame<=frame&&frame<s.end);
+  stage.style.setProperty('--at',percent(frame===data.total-1?data.total:frame));
+  seek.setAttribute('aria-valuenow',frame);
+  seek.setAttribute('aria-valuetext',segment.title+' '+time);
+  el('clock').textContent=time+' / '+stamp(data.total);
+  el('preview').textContent=segment.title+' · '+time;
+  for(const {btn,item} of buttons){
+    if(frame>=item.frame&&frame<item.end)btn.setAttribute('aria-current','true');
+    else btn.removeAttribute('aria-current');
+  }
+}
+function jump(frame){
+  // 首帧中点可避免视频时基舍入后落在前一个回合的末帧。
+  if(drag)drag.issued=frame;
+  if(video.readyState)video.currentTime=(frame+.5)/60;
+  else pending=frame;
+  display(frame);
+}
+function play(){video.play().catch(()=>{})}
+function toggle(){if(video.paused)play();else video.pause()}
+el('play').onclick=toggle;
+video.onclick=()=>{if(!video.controls)toggle()};
+for(const name of ['play','pause','ended'])video.addEventListener(name,()=>{
+  el('play').setAttribute('aria-label',video.paused?'播放':'暂停');
+  el('play').querySelector('path').setAttribute('d',video.paused?'M5 3L21 12L5 21Z':'M5 3H10V21H5ZM14 3H19V21H14Z');
+});
+el('sound').onclick=()=>{video.muted=!video.muted};
+video.onvolumechange=()=>{
+  el('sound').setAttribute('aria-label',video.muted?'取消静音':'静音');
+  el('waves').setAttribute('d',video.muted?'M16 9L22 15M16 15L22 9':'M16 8Q20 12 16 16M19 5Q26 12 19 19');
+};
+el('rate').onchange=e=>{video.playbackRate=Number(e.target.value)};
+video.onratechange=()=>{el('rate').value=String(video.playbackRate)};
+el('full').onclick=async()=>{
+  video.controls=true;
+  try{
+    if(video.requestFullscreen)await video.requestFullscreen();
+    else video.webkitEnterFullscreen();
+  }catch{video.controls=false}
+};
+document.addEventListener('fullscreenchange',()=>{video.controls=document.fullscreenElement===video});
+video.addEventListener('webkitendfullscreen',()=>{video.controls=false});
+function pointerFrame(e){
+  const rect=seek.getBoundingClientRect();
+  return bound((e.clientX-rect.left)*data.total/rect.width);
+}
+seek.onpointerdown=e=>{
+  if(drag||e.button!==0||!e.isPrimary)return;
+  drag={id:e.pointerId,playing:!video.paused,frame:pointerFrame(e)};
+  seek.setPointerCapture(e.pointerId);
+  video.pause();
+  seek.classList.add('dragging');
+  jump(drag.frame);
+};
+seek.onpointermove=e=>{
+  if(drag?.id!==e.pointerId)return;
+  drag.frame=pointerFrame(e);
+  if(video.seeking)display(drag.frame);
+  else jump(drag.frame);
+};
+function finishDrag(e){
+  if(drag?.id!==e.pointerId)return;
+  const {playing,frame}=drag;
+  drag=null;
+  seek.classList.remove('dragging');
+  jump(e.type==='pointerup'?pointerFrame(e):frame);
+  if(playing)play();
+}
+for(const name of ['pointerup','pointercancel','lostpointercapture'])seek.addEventListener(name,finishDrag);
+seek.onkeydown=e=>{
+  const frame=current(),dest={ArrowLeft:frame-60,ArrowRight:frame+60,ArrowDown:frame-60,ArrowUp:frame+60,
+    PageDown:frame-600,PageUp:frame+600,Home:0,End:data.total-1};
+  if(e.key===' '||e.key==='Enter')toggle();
+  else if(Object.hasOwn(dest,e.key))jump(bound(dest[e.key]));
+  else return;
+  e.preventDefault();
+};
+function update(){if(!drag&&pending===null)display(current())}
+video.addEventListener('seeked',()=>{
+  // 快速拖动时，解码器每完成一次定位就补上手指的最新位置。
+  if(drag&&drag.issued!==drag.frame)jump(drag.frame);
+});
+for(const name of ['timeupdate','seeked','ended'])video.addEventListener(name,update);
+video.onerror=()=>{fallback.hidden=false;controls.hidden=stage.hidden=true};
+video.onloadedmetadata=()=>{
+  fallback.hidden=true;
+  controls.hidden=stage.hidden=false;
+  if(pending!==null){jump(pending);pending=null}
+  update();
+};
+let local;
+fallback.querySelector('input').onchange=e=>{
+  const file=e.target.files[0];
+  if(!file)return;
+  if(local)URL.revokeObjectURL(local);
+  controls.hidden=stage.hidden=false;
+  video.src=local=URL.createObjectURL(file);
+};
+video.src=encodeURIComponent(data.video);
+update();
+</script>
+</html>

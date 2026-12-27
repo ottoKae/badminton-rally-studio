@@ -1,0 +1,3 @@
+* text=auto eol=lf
+skills/badminton-rally-review/scripts/court-notes-ai-coach/** -text
+skills/badminton-rally-review/scripts/track/tracknet.py -text
