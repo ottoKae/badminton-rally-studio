@@ -1,6 +1,6 @@
 # Badminton Rally Studio
 
-[简体中文](README.md) · **English**　｜　[Install](#install) · [Review a match](#review-a-match) · [Mobile preview](#mobile-preview) · [Exports](#exports)
+[简体中文](README.md) · **English**　｜　[Mobile preview](#mobile-preview) · [Install](#install) · [Review a match](#review-a-match) · [Exports](#exports)
 
 Give Codex a fixed-camera badminton recording. It cuts the waits between points, keeps each rally from the serve to the end of play, and creates a shuttle trail, rally notes and slow-motion replays.
 
@@ -9,6 +9,26 @@ Give Codex a fixed-camera badminton recording. It cuts the waits between points,
 | [![A player prepares to return the shuttle in the backcourt](docs/clean.webp)](docs/clean.webp) | [![The same frame with a yellow shuttle trail and a rally number](docs/trail.webp)](docs/trail.webp) |
 
 Both images show the same frame. Select an image to enlarge it. We blurred faces and jersey lettering in the examples, including bystanders’ faces. **Regular exports do not apply this blur.**
+
+## Mobile preview
+
+| Rally notes | 0.5× replay | Closing recap |
+|:---:|:---:|:---:|
+| [![Current rally, highlights and chapter timeline](docs/rally.webp)](docs/rally.webp) | [![Preparation, contact and recovery shown step by step](docs/replay.webp)](docs/replay.webp) | [![Points, receiving zones and a practice suggestion](docs/summary.webp)](docs/summary.webp) |
+
+The first two panels use court footage from real exports. The captions, scores and statistics are illustrative. The portrait video runs at **1080 × 1920, 60 fps**. Built-in video and player labels are in Chinese.
+
+- **Find a point.** Up to four stars mark highlights. The timeline maps rallies, analysis, replay and recap to their actual durations. Drag it in the mobile web player to seek. In the MP4 it is a visual guide.
+- **Study a stroke.** One or two rallies play at half speed. The impact sounds retain their original speed over quieter court ambience.
+- **Plan the next session.** The court freezes as the recap slides up to fill the screen. It shows receiving zones, uncertain calls and a practice suggestion.
+
+### WeChat Channels
+
+Upload `trail-mobile.mp4` as the video and select `cover.jpg` separately for profile and sharing cards. The video keeps the full court. The timeline sits 220 pixels higher, leaving the bottom 280 pixels clear for the platform caption. Check the preview on your phone before posting.
+
+[<img src="docs/cover.webp" width="240" alt="3:4 cover with redacted footage and illustrative numbers">](docs/cover.webp)
+
+The cover uses a frame from a highlight. To change it, ask Codex to use a specific moment, such as contact in rally 5. The video duration and rally numbers stay the same.
 
 ## Install
 
@@ -73,26 +93,6 @@ For individual feedback, add “I start on the left of the near court in blue. S
 
 - **Recording**　Keep the net and both baselines in view. The workflow accepts upright 1920 × 1080 landscape video with audio, a zero start time and BT.709 or HLG color. For other formats, ask Codex to check the recording and make a compatible copy if needed.
 - **Evidence**　Codex reviews each serve, final shot and gap. The model tracks the shuttle in the image. Occlusion can interrupt the trail. The report separates where the opponent took a shot from where the shuttle landed. It labels outcomes inferred from the next server.
-
-## Mobile preview
-
-| Rally notes | 0.5× replay | Closing recap |
-|:---:|:---:|:---:|
-| [![Current rally, highlights and chapter timeline](docs/rally.webp)](docs/rally.webp) | [![Preparation, contact and recovery shown step by step](docs/replay.webp)](docs/replay.webp) | [![Points, receiving zones and a practice suggestion](docs/summary.webp)](docs/summary.webp) |
-
-The first two panels use court footage from real exports. The captions, scores and statistics are illustrative. The portrait video runs at **1080 × 1920, 60 fps**. Built-in video and player labels are in Chinese.
-
-- **Find a point.** Up to four stars mark highlights. The timeline maps rallies, analysis, replay and recap to their actual durations. Drag it in the mobile web player to seek. In the MP4 it is a visual guide.
-- **Study a stroke.** One or two rallies play at half speed. The impact sounds retain their original speed over quieter court ambience.
-- **Plan the next session.** The court freezes as the recap slides up to fill the screen. It shows receiving zones, uncertain calls and a practice suggestion.
-
-### WeChat Channels
-
-Upload `trail-mobile.mp4` as the video and select `cover.jpg` separately for profile and sharing cards. The video keeps the full court. The timeline sits 220 pixels higher, leaving the bottom 280 pixels clear for the platform caption. Check the preview on your phone before posting.
-
-[<img src="docs/cover.webp" width="240" alt="3:4 cover with redacted footage and illustrative numbers">](docs/cover.webp)
-
-The cover uses a frame from a highlight. To change it, ask Codex to use a specific moment, such as contact in rally 5. The video duration and rally numbers stay the same.
 
 ## Exports
 
