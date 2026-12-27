@@ -1,6 +1,6 @@
 # Badminton Rally Studio
 
-[简体中文](README.md) · **English**　｜　[Mobile preview](#mobile-preview) · [Install](#install) · [Review a match](#review-a-match) · [Exports](#exports)
+[简体中文](README.md) · **English**　｜　[Portrait video preview](#portrait-video-preview) · [Install](#install) · [Review a match](#review-a-match) · [Exports](#exports)
 
 Give Codex a fixed-camera badminton recording. It cuts the waits between points, keeps each rally from the serve to the end of play, and creates a shuttle trail, rally notes and slow-motion replays.
 
@@ -10,13 +10,21 @@ Give Codex a fixed-camera badminton recording. It cuts the waits between points,
 
 Both images show the same frame. Select an image to enlarge it. We blurred faces and jersey lettering in the examples, including bystanders’ faces. **Regular exports do not apply this blur.**
 
-## Mobile preview
+## Portrait video preview
+
+Follow the yellow shuttle trail, then watch a jump shot at **0.5× speed**. As the court freezes, the **match recap** slides up to fill the screen.
+
+<p align="center">
+  <a href="docs/portrait.gif"><img src="docs/portrait.gif" width="360" alt="10.6-second loop showing shuttle tracking, a slow-motion highlight and a sliding recap"></a>
+</p>
+
+The footage in the GIF and stills is blurred for privacy. The captions, scores and statistics are illustrative.
 
 | Rally notes | 0.5× replay | Closing recap |
 |:---:|:---:|:---:|
 | [![Current rally, highlights and chapter timeline](docs/rally.webp)](docs/rally.webp) | [![Preparation, contact and recovery shown step by step](docs/replay.webp)](docs/replay.webp) | [![Points, receiving zones and a practice suggestion](docs/summary.webp)](docs/summary.webp) |
 
-The first two panels use court footage from real exports. The captions, scores and statistics are illustrative. The portrait video runs at **1080 × 1920, 60 fps**. Built-in video and player labels are in Chinese.
+The portrait video runs at **1080 × 1920, 60 fps**. Built-in video and player labels are in Chinese.
 
 - **Find a point.** Up to four stars mark highlights. The timeline maps rallies, analysis, replay and recap to their actual durations. Drag it in the mobile web player to seek. In the MP4 it is a visual guide.
 - **Study a stroke.** One or two rallies play at half speed. The impact sounds retain their original speed over quieter court ambience.
