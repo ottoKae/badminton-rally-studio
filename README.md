@@ -12,10 +12,10 @@
 
 ## 手机竖屏小视频效果
 
-下面是**全屏版**。跟着黄色轨迹看球，再用 **0.5 倍慢放**看击球动作。片尾画面定格后，**本场小结**上拉覆盖球场。
+**视频号版**保留完整球场。跟着黄色轨迹看球，再用 **0.5 倍慢放**看击球动作。片尾画面定格后，**本场小结**上滑覆盖球场。
 
 <p align="center">
-  <a href="docs/portrait.gif"><img src="docs/portrait.gif" width="360" alt="全屏版循环演示球路追踪、精彩回合慢放和片尾小结上拉"></a>
+  <a href="docs/portrait.gif"><img src="docs/portrait.gif" width="360" alt="视频号版循环演示球路追踪、精彩回合慢放和片尾小结上滑"></a>
 </p>
 
 动图和静帧中的实拍画面已打码。解说、比分和统计均为演示数据。
@@ -24,10 +24,11 @@
 |:---:|:---:|:---:|
 | [![当前回合、精彩回合和时间轴](docs/rally.webp)](docs/rally.webp) | [![分步观察准备、击球和回位](docs/replay.webp)](docs/replay.webp) | [![分数、接球区域和下场练习](docs/summary.webp)](docs/summary.webp) |
 
-默认一次导出 **9:16 全屏版和视频号版**。两版均为 **1080 × 1920，60 帧/秒**，保留完整球场。视频和复盘页的固定标签为中文。
+默认只生成一份竖屏视频，采用 **9:16，1080 × 1920，60 帧/秒**。视频和复盘页的固定标签为中文。
 
-- **找回合**　两版都用数字格列出全部回合。每页 10 列、4 行，最多显示 40 个回合。当前回合高亮显示。在复盘页播放球路段时，点画面里的数字就能回到对应回合的发球前。最多 4 个精彩回合带有星标和开始时间。
-- **跳章节**　两版的章节图例和时间轴刻度都紧贴画面底边。球路、分析、慢放和总结各段的宽度按实际时长分配。复盘网页支持拖动定位。MP4 中的时间轴只作提示。
+- **找回合**　数字格高亮当前回合。每页 10 列，最多 4 行，共 40 个位置。最多 4 个精彩回合标有金色星号和开始时间。
+- **跳转复盘**　打开 `channels-review.html`。播放球路段时，点画面里的数字即可回到对应回合的发球前。点页面下方的星标或章节按钮可直接跳转。
+- **看进度**　底部时间轴按球路、分析、慢放和总结的实际时长分段。在复盘页上可拖动定位。直接播放 MP4 时，画面内的编号、星标和时间轴只作提示。
 - **看动作**　选 1 至 2 个回合半速回放。击球声保持原速，场馆底声调低。
 - **定练习**　片尾定格球场，小结上滑至全屏，列出接球分布、待核实回合和下场练习。
 
@@ -36,8 +37,7 @@
 上传 `trail-channels.mp4`，再选择 `cover.jpg` 作为个人主页和分享卡片的封面。视频号版将回合数字格和精彩回合的开始时间上移，减少平台文案和控件的遮挡。发布前请用手机预览，检查底部时间轴是否清晰可见。
 
 <p align="center">
-  <a href="docs/channels.webp"><img src="docs/channels.webp" width="36%" alt="9:16 视频号版，回合数字格和精彩时间上移，章节时间轴贴底"></a>
-  <a href="docs/cover.webp"><img src="docs/cover.webp" width="48%" alt="3:4 双打复盘封面示例，使用打码实拍和演示数据"></a>
+  <a href="docs/cover.webp"><img src="docs/cover.webp" width="360" alt="3:4 双打复盘封面示例，使用打码实拍和演示数据"></a>
 </p>
 
 封面从精彩回合取景。想换画面时，可以告诉 Codex「封面请用第 5 回合击球的一瞬间」。这不会改变视频时长或回合编号。
@@ -108,13 +108,12 @@ $badminton-rally-review "D:\Badminton\match.mp4"
 
 ## 导出文件
 
-每次运行在当前工作区生成 `outputs/<视频名>-<运行编号>/`。请把 3 个网页和 4 个视频放在同一目录。
+每次运行在当前工作区生成 `outputs/<视频名>-<运行编号>/`。请将 2 个网页与 3 个视频放在同一目录，方便离线复盘。
 
 | 文件 | 用途 |
 |---|---|
-| `trail-mobile.mp4` · `mobile-review.html` | 全屏版视频和复盘页，可按回合、星标和章节跳转 |
-| `trail-channels.mp4` · `channels-review.html` | 视频号版视频和复盘页，回合数字格和精彩时间上移 |
-| `cover.jpg` | 两版共用的 3:4 封面，1080 × 1440 |
+| `trail-channels.mp4` · `channels-review.html` | 视频号竖屏成片和离线复盘页，可按编号、星标和章节跳转 |
+| `cover.jpg` | 视频号 3:4 封面，1080 × 1440 |
 | `clean.mp4` · `trail.mp4` | 对照横版纯净快剪与球路 |
 | `review.html` | 查看逐分记录，切换横版视频，慢放或重看 |
 | `shots.csv` | 有逐拍记录时导出击球明细 |
@@ -126,7 +125,7 @@ $badminton-rally-review "D:\Badminton\match.mp4"
 
 1. `scan` 生成抽帧图表和运行编号。单独扫描只得到待复核的画面。Codex 查看原片，在 `work/badminton/<视频名>-<运行编号>/session/` 填写 `rallies.csv`。
 2. `build --wide` 核对切点、跟踪球路、导出横版。Codex 根据画面整理 `review.csv`、`shots.csv` 和 `summary.json`。
-3. `publish` 默认生成两版竖屏视频、复盘页和一张封面。`verify` 复查结果。后续命令沿用同一工作区、原片和 `--run` 编号。只改解说或慢放时可以沿用本次跟踪结果。
+3. `publish` 生成视频号竖屏视频、封面和复盘页。`verify` 复查结果。后续命令沿用同一工作区、原片和 `--run` 编号。只改解说或慢放时可以沿用本次跟踪结果。
 
 若 PyTorch 无法使用 CUDA，或 FFmpeg 缺少 CUDA 解码或 `h264_nvenc` 编码，在 `build` 和 `publish` 都加 `--software`。只做横版时，两步都加 `--no-mobile`。自备 Python 环境时，将 `RALLY_PYTHON` 设为其解释器完整路径。
 
@@ -142,7 +141,7 @@ $py = Join-Path $HOME '.venvs\badminton-rally-review\Scripts\python.exe'
 & $py -B tools/archive.py channels matches/MATCH --out outputs/channels-01 --software
 ```
 
-`check` 核对归档文件。`verify` 复验轨迹与成片。`render` 按归档方案重新渲染。要用新版布局重做两版竖屏视频，直接运行 `channels`。它复用归档的横版球路，同时生成两个复盘页和一张封面。可在 `channels` 命令末尾加 `--cover-frame N` 指定封面帧。帧号按横版球路的 60 帧/秒时间轴从 0 开始计数。原片移动后加 `--source '新路径'`。
+`check` 核对归档文件。`verify` 复验轨迹与成片。`render` 按归档方案重新渲染。要直接从归档的横版球路生成视频号版，运行 `channels`。它会导出一份竖屏视频、配套复盘页和封面。可在 `channels` 命令末尾加 `--cover-frame N` 指定封面帧。帧号按横版球路的 60 帧/秒时间轴从 0 开始计数。原片移动后加 `--source '新路径'`。
 
 </details>
 

@@ -5,19 +5,13 @@ from . import check, cover, encode, layout
 from .plan import make_plan
 
 def publish(data, directory, out, software=False):
-    plan = make_plan(data)
-    paired = layout.is_phone(plan)
-    if paired:
-        render_pair(plan,directory,out,software)
-    else:
-        render_edit(plan,directory,out,software)
-    return paired
+    render_channels(make_plan(data), directory, out, software)
 
 
-def render_pair(plan, directory, out, software=False, *, source=None):
-    render_edit(dict(plan,layout='phone'),directory,out,software,source=source)
-    render_edit(dict(plan,layout='phone-channels'),directory/'channels',out,software,
-                filename='trail-channels.mp4',source=source,page='channels-review.html')
+def render_channels(plan, directory, out, software=False, *, source=None):
+    """Use the Channels cut for both new matches and re-edits of archived plans."""
+    render_edit(dict(plan, layout='phone-channels'), directory, out, software,
+                filename='trail-channels.mp4', source=source, page='channels-review.html')
 
 
 def player(plan, target, page):
@@ -36,7 +30,7 @@ def render_edit(plan, directory, out, software=False, filename='trail-mobile.mp4
     print(f"Portrait: {plan['count']} rallies, slow motion {plan['highlights']}, {plan['total']/60:.2f}s", flush=True)
     (directory/'plan.json').write_text(json.dumps(plan,ensure_ascii=False,indent=2),encoding='utf8')
     poster = None
-    if plan.get('layout') in ('channels','phone'):
+    if plan.get('layout') in ('channels','phone','phone-channels'):
         poster = cover.render(source, plan, directory)
     layout.render(plan,directory)
     encode.encode(source,candidate,plan,directory,software)
@@ -52,16 +46,24 @@ def render_edit(plan, directory, out, software=False, filename='trail-mobile.mp4
     (directory/'verification.json').write_text(json.dumps(record,ensure_ascii=False,indent=2),encoding='utf8')
     print('Verified',target,flush=True)
 
-def recheck(directory,out):
-    plan=json.loads((directory/'plan.json').read_text(encoding='utf8'))
-    if plan.get('layout') in ('channels','phone'):
+def recheck(directory, out):
+    plan = json.loads((directory/'plan.json').read_text(encoding='utf8'))
+    mode = plan.get('layout')
+    if mode in ('channels', 'phone', 'phone-channels'):
         cover.validate(out/'cover.jpg')
-    check.verify(out/'trail.mp4',out/'trail-mobile.mp4',plan,directory)
-    print('Verified',out/'trail-mobile.mp4')
-    if plan.get('layout') == 'phone':
+    if mode == 'phone-channels':
+        movie = out/'trail-channels.mp4'
+        if movie.name not in (out/'channels-review.html').read_text(encoding='utf8'):
+            raise ValueError('The Channels player does not refer to its movie')
+    else:
+        # Historical jobs named their first portrait export trail-mobile.mp4.
+        movie = out/'trail-mobile.mp4'
+    check.verify(out/'trail.mp4', movie, plan, directory)
+    print('Verified', movie)
+    if mode == 'phone':
         sub = directory/'channels'
         other = json.loads((sub/'plan.json').read_text(encoding='utf8'))
         if other != dict(plan,layout='phone-channels'):
-            raise ValueError('The two mobile versions must use the same edit')
+            raise ValueError('The two archived mobile versions must use the same edit')
         check.verify(out/'trail.mp4',out/'trail-channels.mp4',other,sub)
         print('Verified',out/'trail-channels.mp4')

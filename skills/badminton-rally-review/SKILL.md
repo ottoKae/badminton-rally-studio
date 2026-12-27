@@ -1,11 +1,11 @@
 ---
 name: badminton-rally-review
-description: Review a badminton video from a local path. Export rally cuts, shuttle trails, two portrait recaps with slow motion and a shared 3:4 cover. 收到羽毛球比赛视频路径时，生成横版纯净快剪与球路版、全屏版和视频号版竖屏复盘、逐分解说、精彩慢放、片尾分析和交互复盘页。
+description: Review a badminton video from a local path. Export rally cuts, shuttle trails, a WeChat Channels recap with slow motion and a 3:4 cover. 收到羽毛球比赛视频路径时，生成横版纯净快剪与球路版、视频号竖屏复盘、逐分解说、精彩慢放、片尾分析和交互复盘页。
 ---
 
 # 羽毛球逐分剪辑与复盘
 
-当用户只给一条羽毛球视频路径，默认执行下列全部步骤。无需用户另写命令、表格或说明。若路径及上下文都无法确认运动类型，先从本地抽看画面。无关视频不要启动本流程。若用户明确要求部分功能，遵从其范围。默认交付全屏版和视频号版两份 9:16 球路视频、各自的复盘页及一张共享的 3:4 封面。仅需横版时在 build 和 publish 加 --no-mobile。
+当用户只给一条羽毛球视频路径，默认执行下列全部步骤。无需用户另写命令、表格或说明。若路径及上下文都无法确认运动类型，先从本地抽看画面。无关视频不要启动本流程。若用户明确要求部分功能，遵从其范围。默认只交付一份 9:16 竖屏成片，采用视频号布局，并附离线复盘页和 3:4 封面。仅需横版时在 build 和 publish 加 --no-mobile。
 
 ## 启动
 
@@ -33,15 +33,15 @@ python -I -B -X utf8 $entry $video
 1. 打开 Job/scan 下的全片图表，每秒两帧。用原帧率抽查发球、最后一拍和各段空档。保留发球失误与短回合，排除捡球、等待及邻场干扰。只做扫描不会生成成片，继续处理。
 2. 确定队伍。用户已在本场指认本人时，B 为本人一队，A 为对手，换边时沿用原代号。若本场身份未知，默认 A 为开局近队，B 为开局远队，按衣着分别描述场上球员。不要用上一场衣着猜测本人，也不因缺少身份而停止剪辑或复盘。仅在明确要求个人归因却无法确认时询问本人身份，其余工作继续。
 3. 根据画面填写 Session/rallies.csv。id 从 1 连续递增，start 为发球触拍秒，end 为第一次落地或其他死球秒，均按原片时码。每分自动前后留约半秒，勿预加留白。server 和 winner 取 A、B，证据不足填 ?，重发填 LET 到 winner。同局连续比赛的 winner 留空会依据下一次发球方推断。用 boundary_uncertain、gap_before、new_game 的值 1 标记存疑切点、断档或新局。复查相邻回合，防止裁掉发球或重复同一动作。
-4. 运行 `python -I -B -X utf8 $entry $video build --run RUN --wide`。默认用全场取景。球场集中在画面中部且球始终在主取景范围内时可省略 --wide。无可用 NVIDIA 显卡时加 --software。cut-badminton 核对区间，Court Notes 复核末拍，RallyLens 的 TrackNetV3 追踪羽毛球，FFmpeg 按统一帧表导出两版。查看 Job/checks/verification.json 与成片，确认切点、音轨和标记。若只有局部球路缺失，复查原画面，仍可用 publish 导出报告并说明缺口，勿宣称验证全部通过。
+4. 运行 `python -I -B -X utf8 $entry $video build --run RUN --wide`。默认用全场取景。球场集中在画面中部且球始终在主取景范围内时可省略 --wide。无可用 NVIDIA 显卡时加 --software。cut-badminton 核对区间，Court Notes 复核末拍，RallyLens 的 TrackNetV3 追踪羽毛球，FFmpeg 按统一帧表导出横版纯净快剪与横版球路视频。查看 Job/checks/verification.json 与成片，确认切点、音轨和标记。若只有局部球路缺失，复查原画面，仍可用 publish 导出报告并说明缺口，勿宣称验证全部通过。
 5. 核查 Job/plan/evidence、Job/video/positions.csv 和原片。按触拍、来球、下一拍辨认球员。由 Codex 在 Session 中写入下列 UTF-8 表格与总结。避免把搭档的失误计给用户。
    - shots.csv 列为 id,t,kind,receiver_t,zone,note。t 和 receiver_t 为原片击球与对手接球秒。仅记可辨认的本人击球。身份未知时统计 B 队，在 note 中注明击球人衣着。zone 按画面方向写左、中、右及前、中、后场，例如左前场、中场中路、右后场。
    - review.csv 列为 id,note,loss,reason,ground。每分一行。note 写主要过程，loss 为失分短标签，reason 写依据，ground 为实际落区，遮挡或出画填未定。
    - summary.json 含 title、player、neutral、lead、cards、ground_note、loss_note、method。cards 为对象数组，每项含 title、text 和回合编号数组 ids。未知本人时设置 neutral 为 true，在 player 说明 A、B 两队位置。说明样本量、推定胜方及待核实项。分开统计接球区域和实际落地，区分标记覆盖率和识别准确率。
-6. 默认将手机解说、精彩回合、慢放及片尾编排写在 summary.json 的 mobile 对象里。按 [手机竖版编排](references/portrait.md) 从本场选出四个精彩回合写到 stars，少于四分时全选。另选一至两个做半速回放。用 10 列、最多 4 行的回合格显示当前编号和精彩回合。底部时间轴贴底并横跨全宽，球路、分析、慢放、总结按成片实际时长分配宽度。网页支持在时间轴拖动定位。保留现场声，半速时用原速击球声配较轻的场馆底声。最后几秒定格球场，小结上滑至全屏并停留，保留时间轴。由 Codex 生成这些内容，不要求用户填写。首轮 build 只生成横版和初稿时，继续执行发布。核对横版 trail.mp4 的精彩帧。选择轨迹明显、人物清楚、居中裁切后主体完整的一帧。将横版 60 帧/秒时间轴上的零起始帧号写入 mobile.cover_frame。
-7. 运行 `python -I -B -X utf8 $entry $video publish --run RUN`。无可用 NVIDIA 显卡时加 --software。该步骤读取本次横版、逐分表和逐拍证据，自动制作并校验两份 1080×1920、60 帧/秒的竖版视频，并生成报告。切勿直接从旧比赛复制结论。仅需改字或更换慢放时可用原 Run 再次 publish，不必重跑跟踪。
-8. 分别核对 Job/mobile 和 Job/mobile/channels 下的 verification.json、shortened.json、layout.json 和输出画面。若有截短，缩写相应文字后重新发布。抽看正片、失分回放、慢放和小结，核对人名、队伍、解说与触拍。试听慢放。检查当前回合高亮、精彩回合星标和时间。确认两版时间轴贴底，网页拖动位置与画面刻度一致。如有视频号发布预览，检查平台文案是否遮挡回合编号和时间。可运行 `python -I -B -X utf8 $entry $video verify --run RUN` 复验。检查共享封面 cover.jpg 尺寸为 1080×1440，核对标题、回合数、球路和人物裁切。
-9. 在 Output 中优先交付全屏版 trail-mobile.mp4 和 mobile-review.html、视频号版 trail-channels.mp4 和 channels-review.html，以及 cover.jpg。注明时长和精彩回合时间。再给出 clean.mp4、trail.mp4、review.html 及有逐拍记录时的 shots.csv。保持四个视频与网页同目录。交代身份与比分的不确定项。
+6. 默认将手机解说、精彩回合、慢放及片尾编排写在 summary.json 的 mobile 对象里。按 [手机竖版编排](references/portrait.md) 从本场选出四个精彩回合写到 stars，少于四分时全选。另选一至两个做半速回放。用 10 列、最多 4 行的回合格显示当前编号和精彩回合。底部时间轴贴底并横跨全宽，球路、分析、慢放、总结按成片实际时长分配宽度。复盘页支持点编号、星标和章节跳转，也可拖动时间轴。直接播放 MP4 时，这些标记只作提示。保留现场声，半速时用原速击球声配较轻的场馆底声。最后几秒定格球场，小结上滑至全屏并停留，保留时间轴。由 Codex 生成这些内容，不要求用户填写。首轮 build 只生成横版和初稿时，继续执行发布。核对横版 trail.mp4 的精彩帧。选择轨迹明显、人物清楚、居中裁切后主体完整的一帧。将横版 60 帧/秒时间轴上的零起始帧号写入 mobile.cover_frame。
+7. 运行 `python -I -B -X utf8 $entry $video publish --run RUN`。无可用 NVIDIA 显卡时加 --software。该步骤读取本次横版、逐分表和逐拍证据，制作并校验一份 1080×1920、60 帧/秒的视频号竖屏成片，并生成报告。切勿直接从旧比赛复制结论。仅需改字或更换慢放时可用原 Run 再次 publish，不必重跑跟踪。
+8. 核对 Job/mobile 下的 verification.json、plan.json、shortened.json、layout.json 和输出画面。若有截短，缩写相应文字后重新发布。抽看正片、失分回放、慢放和小结，核对人名、队伍、解说与触拍。试听慢放。检查当前回合高亮、精彩回合星标和时间。确认时间轴贴底，网页拖动位置与画面刻度一致。如有视频号发布预览，检查平台文案是否遮挡回合编号和时间。可运行 `python -I -B -X utf8 $entry $video verify --run RUN` 复验。检查封面 cover.jpg 尺寸为 1080×1440，核对标题、回合数、球路和人物裁切。
+9. 在 Output 中优先交付视频号竖屏成片 trail-channels.mp4、复盘页 channels-review.html 和封面 cover.jpg。注明时长和精彩回合时间。再给出 clean.mp4、trail.mp4、review.html 及有逐拍记录时的 shots.csv。将三个视频与两个网页放在同一目录。交代身份与比分的不确定项。
 
 ## 来源
 

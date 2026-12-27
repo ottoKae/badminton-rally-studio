@@ -12,10 +12,10 @@ Both images show the same frame. Select an image to enlarge it. We blurred faces
 
 ## Portrait video preview
 
-In the **full-screen edition**, follow the yellow shuttle trail, then study a stroke at **0.5× speed**. As the court freezes, the **match recap** slides up to fill the screen.
+The **WeChat Channels video** keeps the full court in view. Follow the yellow shuttle trail, then study a stroke at **0.5× speed**. As the court freezes, the **match recap** slides up to fill the screen.
 
 <p align="center">
-  <a href="docs/portrait.gif"><img src="docs/portrait.gif" width="360" alt="Full-screen preview with shuttle tracking, a slow-motion highlight and a recap that slides up"></a>
+  <a href="docs/portrait.gif"><img src="docs/portrait.gif" width="360" alt="WeChat Channels preview with shuttle tracking, a slow-motion highlight and a recap that slides up"></a>
 </p>
 
 The footage in the GIF and stills is blurred for privacy. The captions, scores and statistics are illustrative.
@@ -24,10 +24,11 @@ The footage in the GIF and stills is blurred for privacy. The captions, scores a
 |:---:|:---:|:---:|
 | [![Current rally, highlights and chapter timeline](docs/rally.webp)](docs/rally.webp) | [![Preparation, contact and recovery shown step by step](docs/replay.webp)](docs/replay.webp) | [![Points, receiving zones and a practice suggestion](docs/summary.webp)](docs/summary.webp) |
 
-By default, each run exports two **9:16 editions** for full-screen viewing and WeChat Channels. Both show the full court at **1080 × 1920, 60 fps**. Built-in video and player labels are in Chinese.
+Each run exports one **9:16 portrait video at 1080 × 1920, 60 fps** by default. Built-in video and player labels are in Chinese.
 
-- **Find a rally.** Both editions list every rally in a numbered grid. Each page holds up to 40 rallies in 10 columns and 4 rows. The current rally lights up. During the rally section of the offline player, tap a number in the video to jump to that serve. Stars and start times identify up to four highlights.
-- **Skip to a chapter.** The chapter labels and timeline ticks sit along the bottom edge in both editions. The width of each section reflects how long it lasts, from rallies through analysis, replays and recap. Drag the timeline in the web player to seek. In the MP4 it is a visual guide.
+- **Find a rally.** The numbered grid highlights the current rally. Each page holds up to 40 rallies in 10 columns and 4 rows. Gold stars and start times mark up to four highlights.
+- **Jump to a serve.** Open `channels-review.html`. During the rally section, tap a number in the video to jump to the start of that rally. Use the star and chapter buttons below the video to skip to a highlight or section.
+- **Follow the timeline.** The bar along the bottom shows the actual duration of each section, from rallies through analysis, replays and recap. Drag it in the offline player to seek. In the MP4 alone, the numbers, stars and timeline are visual guides.
 - **Study a stroke.** One or two rallies play at half speed. The impact sounds retain their original speed over quieter court ambience.
 - **Plan the next session.** The court freezes as the recap slides up to fill the screen. It shows receiving zones, uncertain calls and a practice suggestion.
 
@@ -36,8 +37,7 @@ By default, each run exports two **9:16 editions** for full-screen viewing and W
 Upload `trail-channels.mp4` and select `cover.jpg` for your profile and sharing cards. The Channels edition moves the rally grid and highlight times higher to reduce overlap with captions and controls. Preview it on your phone before posting to check that you can read the timeline at the bottom.
 
 <p align="center">
-  <a href="docs/channels.webp"><img src="docs/channels.webp" width="36%" alt="9:16 Channels edition with the rally grid and highlight times above the chapter timeline at the bottom edge"></a>
-  <a href="docs/cover.webp"><img src="docs/cover.webp" width="48%" alt="3:4 cover with redacted footage and illustrative numbers"></a>
+  <a href="docs/cover.webp"><img src="docs/cover.webp" width="360" alt="3:4 cover with blurred faces and jersey lettering, using illustrative match data"></a>
 </p>
 
 The cover uses a frame from a highlight. To change it, ask Codex to use a specific moment, such as contact in rally 5. The video duration and rally numbers stay the same.
@@ -108,13 +108,12 @@ For individual feedback, add “I start on the left of the near court in blue. S
 
 ## Exports
 
-Each run creates `outputs/<video-name>-<run-id>/` in the current workspace. Keep all three HTML pages and four videos together.
+Each run creates `outputs/<video-name>-<run-id>/` in the current workspace. Keep the two HTML pages and three videos in the same folder for offline playback.
 
 | File | Use |
 |---|---|
-| `trail-mobile.mp4` · `mobile-review.html` | Full-screen video and player. Jump to a rally, highlight or chapter. |
-| `trail-channels.mp4` · `channels-review.html` | WeChat Channels video and player with the rally grid and highlight times higher on screen. |
-| `cover.jpg` | Shared 3:4 cover for both editions, 1080 × 1440. |
+| `trail-channels.mp4` · `channels-review.html` | WeChat Channels video and offline player. Jump to a rally, highlight or chapter. |
+| `cover.jpg` | 3:4 WeChat Channels cover, 1080 × 1440. |
 | `clean.mp4` · `trail.mp4` | Compare the clean landscape cut with the shuttle trail. |
 | `review.html` | Read rally notes, switch landscape videos, slow down or replay a point. |
 | `shots.csv` | Inspect individual shots when the review includes shot records. |
@@ -126,7 +125,7 @@ Each run creates `outputs/<video-name>-<run-id>/` in the current workspace. Keep
 
 1. `scan` creates frame sheets and a run ID. Scanning alone stops at the review material. Codex checks the recording and fills in `rallies.csv` under `work/badminton/<video-name>-<run-id>/session/`.
 2. `build --wide` checks the cuts, tracks the shuttle and exports the landscape pair. Codex uses the footage to prepare `review.csv`, `shots.csv` and `summary.json`.
-3. `publish` creates both portrait videos, the review pages and one shared cover by default. `verify` checks the results. Keep the same workspace, source video and `--run` ID. You can reuse the tracks when editing captions or replay choices.
+3. `publish` creates the WeChat Channels video, cover and review pages. `verify` checks the results. Keep the same workspace, source video and `--run` ID. You can reuse the tracks when editing captions or replay choices.
 
 If PyTorch cannot use CUDA or FFmpeg lacks CUDA decoding or `h264_nvenc` encoding, use `--software` for both `build` and `publish`. For landscape only, add `--no-mobile` to both. Set `RALLY_PYTHON` to the full path of the interpreter to use a custom environment.
 
@@ -142,7 +141,7 @@ $py = Join-Path $HOME '.venvs\badminton-rally-review\Scripts\python.exe'
 & $py -B tools/archive.py channels matches/MATCH --out outputs/channels-01 --software
 ```
 
-Use `check` to validate file digests and `verify` to check tracks and videos. `render` rebuilds the saved edit. To apply the new layout to both portrait editions, run `channels` directly. It reuses the archived landscape trail to create both videos, two players and a shared cover. To select the cover frame, append `--cover-frame N` to `channels`. Count frames from zero on the 60 fps landscape timeline. Add `--source 'new-path'` if the recording moved.
+Use `check` to validate file digests and `verify` to check tracks and videos. `render` rebuilds the saved edit. Run `channels` to reuse the archived landscape trail and export one WeChat Channels video, its offline player and a cover. To select the cover frame, append `--cover-frame N` to `channels`. Count frames from zero on the 60 fps landscape timeline. Add `--source 'new-path'` if the recording moved.
 
 </details>
 
