@@ -1,6 +1,6 @@
 ---
 name: badminton-rally-review
-description: 用户仅发羽毛球比赛视频路径时默认全程处理，生成手机竖版球路视频、逐分解说、精彩回合慢放、片尾分析、横版纯净快剪与轨迹版及交互复盘。适用于 MP4、MOV 及其他可确认的羽毛球录像。
+description: Review badminton videos from a local path. Cut rallies, trace the shuttle and export a portrait recap with slow motion. 收到羽毛球比赛视频路径时，生成横版纯净快剪与球路版、竖版逐分解说、慢放、片尾分析和交互复盘。
 ---
 
 # 羽毛球逐分剪辑与复盘
@@ -9,10 +9,17 @@ description: 用户仅发羽毛球比赛视频路径时默认全程处理，生�
 
 ## 启动
 
-在当前任务的可写工作区执行，保留原片。不要切换到技能目录或向其中写入缓存。PowerShell 中用单引号保护路径。下面的 VIDEO 替换成用户的原始路径。脚本只为子进程配置本机 distmetrics_gpu 环境及 FFmpeg。
+在当前任务的可写工作区执行，保留原片。不要切换到技能目录或向其中写入缓存。PowerShell 中用单引号保护路径。下面的 VIDEO 替换成用户的原始路径。使用实际加载的技能目录定位 scripts/match.py。以下示例兼容两种用户安装位置。每个新的 PowerShell 会话都要先设置入口和解释器。优先使用用户指定的 RALLY_PYTHON，其次使用 README 创建的虚拟环境。
 
 ```powershell
-$entry = Join-Path $HOME '.codex\skills\badminton-rally-review\scripts\match.py'
+$entry = Join-Path $HOME '.agents\skills\badminton-rally-review\scripts\match.py'
+if (!(Test-Path -LiteralPath $entry)) {
+    $entry = Join-Path $HOME '.codex\skills\badminton-rally-review\scripts\match.py'
+}
+$runtime = Join-Path $HOME '.venvs\badminton-rally-review\Scripts\python.exe'
+if (!$env:RALLY_PYTHON -and (Test-Path -LiteralPath $runtime)) {
+    $env:RALLY_PYTHON = $runtime
+}
 $video = 'VIDEO'
 python -I -B -X utf8 $entry $video
 ```
@@ -20,6 +27,8 @@ python -I -B -X utf8 $entry $video
 读取输出的 Run、Job、Session 和 Output。每次新启动都会建立独立目录。下文 RUN 用实际 Run 值替换。各次调用在同一工作区进行，重新设置 $entry、$video。输出位于 outputs 下。支持从 0 秒开始、正向 1920×1080、有音频的 HLG 或 BT.709 固定机位视频。其他规格先核对转向、时间和声音，必要时在 work 下用 FFmpeg 制作符合条件的副本，说明转换和时码对应。
 
 ## 由 Codex 连续处理
+
+默认用用户的语言回复。视频和播放器的固定标签为中文。先在目标 Python 中确认 PyTorch 可用 CUDA，并确认 FFmpeg 支持 CUDA 解码与 h264_nvenc。任一条件不满足或不确定时，给 build 和 publish 都加 --software。
 
 1. 打开 Job/scan 下的全片图表，每秒两帧。用原帧率抽查发球、最后一拍和各段空档。保留发球失误与短回合，排除捡球、等待及邻场干扰。只做扫描不会生成成片，继续处理。
 2. 确定队伍。用户已在本场指认本人时，B 为本人一队，A 为对手，换边时沿用原代号。若本场身份未知，默认 A 为开局近队，B 为开局远队，按衣着分别描述场上球员。不要用上一场衣着猜测本人，也不因缺少身份而停止剪辑或复盘。仅在明确要求个人归因却无法确认时询问本人身份，其余工作继续。

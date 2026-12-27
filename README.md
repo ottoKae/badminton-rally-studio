@@ -1,56 +1,131 @@
 # Badminton Rally Studio
 
-用 Codex 复盘固定机位的羽毛球比赛。保留发球到死球的完整回合，导出横版快剪、横版轨迹、手机竖版和两个本地复盘页。
+**简体中文** · [English](README.en.md)　｜　[安装](#安装) · [开始复盘](#开始复盘) · [手机效果](#手机效果) · [导出文件](#导出文件)
 
-手机竖版为 1080 × 1920、60 帧/秒。画面上方保留完整球场，下方显示逐分解说、回合编号和四个精彩看点。时间轴按实际时长划分球路、分析、慢放、总结。网页可拖动定位。半速回放保留原速击球声，片尾小结上滑覆盖球场。
+把一段固定机位的羽毛球录像交给 Codex。它会剪掉捡球和等待，保留从发球到死球的完整回合，再生成球路视频、逐分解说和慢放复盘。
 
-## 在本机使用
+| 纯净快剪 · 看站位 | 球路叠加 · 看这一拍的飞行路线 |
+|:---:|:---:|
+| [![纯净版中球员在后场准备回球](docs/clean.webp)](docs/clean.webp) | [![同一帧叠加黄色球路和回合编号](docs/trail.webp)](docs/trail.webp) |
 
-已安装技能时，在 Codex 发送比赛视频的完整路径即可。若需要分析个人表现，可再写开场站位与衣着。身份不明时按队伍分析。Codex 负责查阅录像并标注回合和击球。单独执行扫描命令只会生成待复核的画面。
+两图来自同一回合的同一帧。点击可查看大图。实拍示例已模糊球员和旁观者的面部、球衣文字。**平时导出的视频不会自动打码。**
 
-用文件管理器打开 `matches`，以原片文件名区分比赛。每场的 `final` 内有成片和可离线使用的网页。比赛目录只在本地存在。原片留在仓库上一级，相同原片只保存一份。
+## 安装
 
-| 目录 | 内容 | Git |
-|---|---|---|
-| `skills/badminton-rally-review/` | [Codex 主技能](skills/badminton-rally-review/SKILL.md)、剪辑、跟踪、[手机排版](skills/badminton-rally-review/references/portrait.md)、播放器及校验脚本 | 仅源码、模板和许可 |
-| `tools/` | 检查与恢复依赖、校验归档、按定稿重新渲染 | 跟踪 |
-| `matches/<比赛名>/` | 逐拍表、轨迹、剪辑点、定稿和检验记录 | 仅本地 |
-| `local/skills/` | 辅助技能和本机工具说明 | 仅本地 |
-| `work/`、`outputs/` | 每次处理新视频产生的工作文件及输出 | 仅本地 |
+这是一个 [Codex Skill](https://developers.openai.com/codex/skills/)。它给 Codex 提供看球、标注和剪辑的步骤及本地工具。安装一次后，在不同工作区都能调用 `$badminton-rally-review`。
 
-## 在新电脑准备环境
+**推荐环境**　Windows、PowerShell、Codex、Git、Python 3.12 和 FFmpeg。请确认终端能运行 `git`、`python`、`ffmpeg` 和 `ffprobe`。FFmpeg 需要支持 `ass`、`zscale`、`libx264`、`ffv1` 和 `aac`。没有 NVIDIA 显卡也能运行。
 
-建议使用 Windows、Python 3.12、FFmpeg 和 ffprobe。FFmpeg 需支持 libass、zscale 和 H.264。默认使用 NVIDIA 显卡。无可用显卡时给 build、publish 或 render 加 `--software`。中文排版使用 Noto Sans SC 可变字体或微软雅黑。参考环境见 [requirements.txt](requirements.txt)。如需 CUDA，请为本机显卡安装对应的 PyTorch 构建。
+**竖版字体**　程序优先读取 `C:\Windows\Fonts\NotoSansSC-VF.ttf`。没有该文件时，请确保系统有微软雅黑常规和粗体（`msyh.ttc`、`msyhbd.ttc`）。
 
-在仓库根目录运行以下 PowerShell 命令。若本机有完整的同版技能，可以直接从它恢复忽略的组件。
+**让 Codex 安装**　把下面这段话发给 Codex 即可。也可以展开手动安装步骤。
 
-```powershell
-python -m pip install -r requirements.txt
-$installed = Join-Path $HOME '.codex\skills\badminton-rally-review'
-python -B tools/prepare.py --from-skill $installed
-python -B tools/prepare.py
+```text
+请按 https://github.com/ottoKae/badminton-rally-studio 的 README，在 Windows 上为当前用户安装 badminton-rally-review。
+先检查环境。安装 Python 依赖，运行 tools/prepare.py --fetch，确认 6 项校验都通过。
+复制完整 Skill 后验证 match.py --help。保留已有安装和本地修改。
 ```
 
-没有本地副本时，可用 `python -B tools/prepare.py --fetch` 按固定版本取回缺失组件。工具逐项校验 SHA-256。详见 [第三方组件与来源](THIRD_PARTY.md)。如果要全局安装，将准备完整的技能目录放入 Codex 的 skills 目录。已有安装时先比较差异，保留自己的修改。
-
-本机已有 distmetrics_gpu 环境时启动器优先使用它。也可设置环境变量 `RALLY_PYTHON` 指向 Python 可执行文件。按技能内的 [操作步骤](skills/badminton-rally-review/SKILL.md) 依次执行 scan、build 和 publish。每次扫描分配新的运行编号。新场次需独立核对切点、人员和胜负。
-
-## 校验与复现
-
-使用已安装 NumPy 和 Pillow 的 Python。从本地比赛目录读取 `archive.json`。以下命令中的 MATCH 代表实际目录名。输出位置需使用新目录，避免改动定稿。
+<details>
+<summary><strong>手动安装 · 在空目录打开 PowerShell，复制整段运行</strong></summary>
 
 ```powershell
-python -B tools/archive.py check matches/MATCH
-python -B tools/archive.py verify matches/MATCH --out work/check-01
-python -B tools/archive.py render matches/MATCH --out outputs/render-01
+& {
+    $ErrorActionPreference = 'Stop'
+    $name = 'badminton-rally-review'
+    $target = Join-Path $HOME ".agents\skills\$name"
+    $venv = Join-Path $HOME ".venvs\$name"
+    if ((Test-Path $target) -or (Test-Path "$HOME\.codex\skills\$name")) {
+        throw 'Skill already installed. Compare your local changes first.'
+    }
+    git clone https://github.com/ottoKae/badminton-rally-studio.git
+    if ($LASTEXITCODE) { throw 'Clone failed' }
+    Set-Location badminton-rally-studio
+    python -m venv $venv
+    if ($LASTEXITCODE) { throw 'Could not create the virtual environment' }
+    $py = Join-Path $venv 'Scripts\python.exe'
+    & $py -m pip install -r requirements.txt
+    if ($LASTEXITCODE) { throw 'Python dependencies failed' }
+    & $py -B tools/prepare.py --fetch
+    if ($LASTEXITCODE) { throw 'Component check failed' }
+    New-Item -ItemType Directory -Force -Path (Split-Path $target) | Out-Null
+    Copy-Item -LiteralPath ".\skills\$name" -Destination $target -Recurse
+    & $py -I -B -X utf8 "$target\scripts\match.py" --help
+    if ($LASTEXITCODE) { throw 'Skill entry point failed' }
+}
 ```
 
-- `check` 只需 Python 标准库，核对原片和归档文件的内容摘要。
-- `verify` 从两路跟踪数据重新生成轨迹，并对照原片、两份横版与竖版，核对画面、解说、章节及转场。
-- `render` 按归档的回合切点和竖版定稿方案重做成片。它复用跟踪结果。原片若改了位置，增加 `--source '完整视频路径'`。
+看到 6 行 `OK` 和包含 `scan`、`build`、`publish`、`verify` 的帮助信息，说明组件已就绪。安装过程会从 GitHub 下载缺少的脚本、配置和模型权重，按固定版本校验文件内容。只复制仓库里的 Skill 子目录会缺少这些文件。
 
-只凭单机位画面不能判定所有压线球和遮挡下的落点。记录对手接球区时与实际落地区分开。依据下一分发球方判断的胜负属于推断。
+</details>
 
-## 版本管理
+安装后，在 Codex 中输入 `$` 查找 `badminton-rally-review`。若未显示，重启 Codex。已有安装的用户应先比较两个版本的修改。
 
-Git 只管理可复用的工程文件。提交前用 `git status --short` 和 `git diff --cached --name-only` 检查范围。请单独备份原片、比赛目录和本机依赖。克隆源码无法恢复这些私有文件。
+## 开始复盘
+
+在可写工作区给 Codex 发送视频的完整路径。也可以明确指定 Skill。把下面的路径换成自己的文件。
+
+```text
+$badminton-rally-review "D:\Badminton\match.mp4"
+```
+
+想分析个人表现，可以补一句「开场近场左侧穿蓝衣的是我，请区分我和搭档的失误」。没有身份信息时，按队伍复盘。只想要横版，可以说「只导出纯净快剪和横版球路」。
+
+- **拍摄条件**　尽量把全场、球网和双方底线都拍进画面。直接支持画面方向正确、从 0 秒开始、有音轨的 1920 × 1080 横版录像，色彩为 BT.709 或 HLG。其他规格先让 Codex 检查，必要时转成兼容副本。
+- **如何判断**　Codex 逐分查看发球、末拍和中间空档。模型跟踪画面中的羽毛球。遮挡时轨迹可能中断。对手接球区与球实际落地区分开统计。根据下一分发球方判断的胜负会标明为推断。
+
+## 手机效果
+
+| 逐分解说 | 0.5 倍慢放 | 片尾小结 |
+|:---:|:---:|:---:|
+| [![当前回合、精彩回合和时间轴](docs/rally.webp)](docs/rally.webp) | [![分步观察准备、击球和回位](docs/replay.webp)](docs/replay.webp) | [![分数、接球区域和下场练习](docs/summary.webp)](docs/summary.webp) |
+
+前两张图的球场来自实拍成片。解说、比分和统计均为演示数据。成片为 **1080 × 1920，60 帧/秒**。视频和复盘页的固定标签为中文。
+
+- **找球**　最多标出 4 个精彩回合。底部按各段实际时长显示球路、分析、慢放和总结。打开手机复盘网页就能拖动时间轴。MP4 中的时间轴只作提示。
+- **看动作**　选 1 至 2 个回合半速回放。击球声保持原速，场馆底声调低。
+- **定练习**　片尾定格球场，小结上滑至全屏，列出接球分布、待核实回合和下场练习。
+
+## 导出文件
+
+每次运行在当前工作区生成 `outputs/<视频名>-<运行编号>/`。请把两个网页和三个视频放在同一目录。
+
+| 文件 | 用途 |
+|---|---|
+| `trail-mobile.mp4` | 手机上连续看完整复盘 |
+| `mobile-review.html` | 按回合、精彩标记和章节跳转 |
+| `clean.mp4` · `trail.mp4` | 对照横版纯净快剪与球路 |
+| `review.html` | 查看逐分记录，切换横版视频，慢放或重看 |
+| `shots.csv` | 有逐拍记录时导出击球明细 |
+
+<details>
+<summary><strong>处理步骤、依赖排查与归档复现</strong></summary>
+
+[Skill 操作步骤](skills/badminton-rally-review/SKILL.md) · [竖版排版](skills/badminton-rally-review/references/portrait.md) · [Python 依赖](requirements.txt)
+
+1. `scan` 生成抽帧图表和运行编号。单独扫描只得到待复核的画面。Codex 查看原片，在 `work/badminton/<视频名>-<运行编号>/session/` 填写 `rallies.csv`。
+2. `build --wide` 核对切点、跟踪球路、导出横版。Codex 根据画面整理 `review.csv`、`shots.csv` 和 `summary.json`。
+3. `publish` 生成竖版和复盘页。`verify` 复查结果。后续命令沿用同一工作区、原片和 `--run` 编号。只改解说或慢放时可以沿用本次跟踪结果。
+
+若 PyTorch 无法使用 CUDA，或 FFmpeg 缺少 CUDA 解码或 `h264_nvenc` 编码，在 `build` 和 `publish` 都加 `--software`。只做横版时，两步都加 `--no-mobile`。自备 Python 环境时，将 `RALLY_PYTHON` 设为其解释器完整路径。
+
+下载中断后，在仓库根目录设置 `$py = Join-Path $HOME '.venvs\badminton-rally-review\Scripts\python.exe'`，再运行 `& $py -B tools/prepare.py --fetch`。若有同版完整安装，可改用 `& $py -B tools/prepare.py --from-skill '完整技能目录'`。工具只补齐缺失的文件。若校验失败，先核对文件来源。通过校验后，将完整的 `skills\badminton-rally-review` 文件夹复制到 `$HOME\.agents\skills\`。
+
+**重做已归档的比赛**　以下命令要求本地已有 `archive.json`、原片、剪辑方案和跟踪记录。普通导出目录不含这套归档。把 `MATCH` 换成归档目录名，在仓库根目录运行，指定未使用过的输出目录。
+
+```powershell
+$py = Join-Path $HOME '.venvs\badminton-rally-review\Scripts\python.exe'
+& $py -B tools/archive.py check matches/MATCH
+& $py -B tools/archive.py verify matches/MATCH --out work/check-01
+& $py -B tools/archive.py render matches/MATCH --out outputs/render-01 --software
+```
+
+三条命令依次核对文件、复验轨迹与成片、按定稿重新渲染。原片移动后加 `--source '新路径'`。
+
+</details>
+
+## 隐私与许可
+
+公开仓库包含源码、模板和本页所示的打码示例。请另行备份原片和 `matches/`、`local/`、`work/`、`outputs/` 中的本地文件。分享成片前请检查人脸、球衣、声音和个人分析。
+
+[MIT 许可](LICENSE) · [第三方组件与模型来源](THIRD_PARTY.md) · [English](README.en.md)
