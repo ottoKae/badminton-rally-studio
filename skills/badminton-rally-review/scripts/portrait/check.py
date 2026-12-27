@@ -108,7 +108,7 @@ def _check(source, movie, plan, directory, report):
         raise ValueError('Incorrect decoded frame count')
     court = report['court'] = [[i, j, _rho(originals[i], frames[j][:152])] for i, j in pairs]
     graphics = report['graphics'] = []
-    y = layout.TRACK_Y//4
+    y = layout.track_y(plan)//4
     h = layout.TRACK_H//4
     static = np.ones(326,dtype=bool)
     static[y-154:y-154+h] = False
@@ -118,6 +118,15 @@ def _check(source, movie, plan, directory, report):
         graphics.append([p['start'], p['pic'], _rho(ref[static], frames[p['start']][154:][static])])
     # Locate the moving white playhead on the rendered full-width ruler.
     report['navigation'] = []
+    margin = layout.H - layout.track_y(plan) - layout.TRACK_H
+    report.update(track_y=y*4, bottom_margin=margin)
+    if plan.get('layout') == 'channels':
+        if margin != 280:
+            raise ValueError('Unexpected bottom margin for Channels')
+        # Ignore two rows adjacent to the encoded ruler (chroma/codec bleed).
+        for image in frames.values():
+            if np.ptp(image[y+h+2:]) > 12:
+                raise ValueError('Unexpected content in the bottom margin')
     for frame in probes:
         strip = frames[frame][y:y+h]
         loc = np.flatnonzero(strip.mean(axis=0)>228)
@@ -127,7 +136,7 @@ def _check(source, movie, plan, directory, report):
         if abs(x-target)>5:
             raise ValueError(f'Incorrect playhead position at {frame}: {x} vs {target}')
     with Image.open(directory/'closing.png') as image:
-        sheet = np.asarray(image.convert('L').resize((270,layout.FOOTER//4),Image.Resampling.BOX))
+        sheet = np.asarray(image.convert('L').resize((270,(layout.FOOTER-layout.lift(plan))//4),Image.Resampling.BOX))
     transitions = report['closing'] = []
     for frame in animation:
         phase = min(1,(frame-begin)/(finish-begin))

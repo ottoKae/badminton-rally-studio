@@ -1,3 +1,3 @@
 interface:
   display_name: "羽毛球快剪与复盘"
-  short_description: "提供羽毛球视频路径，自动生成竖版逐分解说、精彩慢放、片尾分析和横版快剪。"
+  short_description: "提供羽毛球视频路径，自动生成视频号竖版、3:4 封面、精彩慢放、片尾分析和横版快剪。"

@@ -13,6 +13,22 @@ TRACK_Y=1836
 TRACK_H=24
 COLORS={'球路':lime,'分析':'#56dacc','慢放':'#c0acff','总结':'#ffad85'}
 records=[]
+
+def lift(plan):
+    # No layout key means an older archive. Its original artwork must still verify.
+    return {'classic': 0, 'channels': 220}[plan.get('layout', 'classic')]
+
+def track_y(plan):
+    return TRACK_Y - lift(plan)
+
+def _y(y):
+    # Compress the spaces between rows, keeping type and strokes at native size.
+    # The recap card and chapter legend move as two rigid groups.
+    if pic == 'closing.png' or y >= FOOTER:
+        return y - shift
+    return y - shift * (y - TOP) / (FOOTER - TOP)
+
+
 @lru_cache(maxsize=20)
 def face(size,b=True):
     try:
@@ -23,12 +39,13 @@ def face(size,b=True):
     return f
 def coords(*v):return tuple(round(e*S) for e in v)
 def box(a,b,c,e,fill=None,outline=None,w=2,r=0):
-    g.rounded_rectangle(coords(a,b,c,e),r*S,fill,outline,width=w*S)
+    g.rounded_rectangle(coords(a,_y(b),c,_y(e)),r*S,fill,outline,width=w*S)
 def rect(a,b,c,e,fill):
-    g.rectangle(coords(a,b,c,e),fill)
+    g.rectangle(coords(a,_y(b),c,_y(e)),fill)
 def rule(y,color=line,a=54,b=1026,w=2):rect(a,y,b,y+w-.5,color)
-def ln(points,col,w=3):g.line([coords(*p) for p in points],fill=col,width=round(w*S),joint='curve')
+def ln(points,col,w=3):g.line([coords(x,_y(y)) for x,y in points],fill=col,width=round(w*S),joint='curve')
 def circle(x,y,r,col,stroke=0):
+    y = _y(y)
     g.ellipse(coords(x-r,y-r,x+r,y+r),fill=None if stroke else col,outline=col,width=round(stroke*S))
 
 def fit(s,size,b,width):
@@ -52,10 +69,10 @@ def t(x,y,s,size=40,col=fg,b=False,anchor='l',limit=972):
     f=face(size,b)
     xx=round(x*S)
     _,upper,_,lower=f.getbbox(s,anchor='ls')
-    yy=round(y*S-(upper+lower)/2)
+    yy=round(_y(y)*S-(upper+lower)/2)
     aa=anchor+'s'
     l,u,r,v=g.textbbox((xx,yy),s,font=f,anchor=aa)
-    if l<24*S or r>(W-24)*S or u<=TOP*S or v>=1860*S:
+    if l<24*S or r>(W-24)*S or u<=TOP*S or v>=(TRACK_Y-shift)*S:
         raise ValueError(f'Outside phone safe area: {pic} {s}')
     records.append((pic,s,size,col,[round(k/S,2) for k in (l,u,r,v)]))
     g.text((xx,yy),s,fill=col,font=f,anchor=aa)
@@ -119,6 +136,7 @@ def common(p):
     block(812,data['identity'],40,dim,step=49,center=True)
 
 def star(x,y,r,col):
+    y = _y(y)
     points=[]
     for i in range(10):
         a=math.pi*i/5
@@ -135,7 +153,7 @@ def slots(n):
     return [(round(54+990*k/n),round(36+990*(k+1)/n)) for k in range(n)]
 
 def footer(p):
-    rect(0,FOOTER,W,H,bg)
+    rect(0,FOOTER,W,H+shift,bg)
     rule(FOOTER)
     for seg,(a,b) in zip(data['sections'],slots(len(data['sections']))):
         active=seg['frame']<=p['start']<seg['end']
@@ -169,7 +187,7 @@ def main(p):
         box(x,y,x+86.4,y+78,lime if active else '#303d30' if marked else None,
             None if active else gold if marked else edge,3 if marked else 2,12)
         t(x+43.2,y+(43 if marked else 39),f'{number:02d}',39,bg if active else gold if marked else fg,True,'m',80)
-        if marked:star(x+71,y+14,10,bg if active else gold)
+        if marked:star(x+71,y+(17 if shift else 14),9 if shift else 10,bg if active else gold)
     for m,(a,b) in zip(data['stars'],slots(len(marks))):
         x=(a+b)/2
         sel=m['number']==i
@@ -272,8 +290,9 @@ def closing(im,directory):
     # Reuse the exact summary pixels. Only the lower, newly revealed area changes.
     global g,pic
     pic='closing.png'
-    sheet=Image.new('RGB',(W*S,FOOTER*S),alt)
-    sheet.paste(im.crop(coords(0,TOP,W,FOOTER)),(0,0))
+    bottom=FOOTER-shift
+    sheet=Image.new('RGB',(W*S,bottom*S),alt)
+    sheet.paste(im.crop(coords(0,TOP,W,bottom)),(0,0))
     g=ImageDraw.Draw(sheet)
     box(54,1160,1026,1698,bg,r=32)
     shuttle(114,1237,lime)
@@ -299,10 +318,11 @@ def closing(im,directory):
             star(x+17,y,17,gold)
             t(x+49,y,f"第 {m['number']} 分   {clock(m['frame'])}",38,fg,True,limit=360)
             t(x+49,y+60,m['title'],36,dim,limit=360)
-    sheet.resize((W,FOOTER),Image.Resampling.LANCZOS).save(directory/pic,compress_level=1)
+    sheet.resize((W,bottom),Image.Resampling.LANCZOS).save(directory/pic,compress_level=1)
 
 def render(plan,directory):
-    global g,pic,data,overflow
+    global g,pic,data,overflow,shift
+    shift = lift(plan)
     overflow=[];records.clear();data=plan
     (directory/'assets').mkdir(exist_ok=True)
     panels=plan['panels']

@@ -86,6 +86,14 @@ $badminton-rally-review "D:\Badminton\match.mp4"
 - **看动作**　选 1 至 2 个回合半速回放。击球声保持原速，场馆底声调低。
 - **定练习**　片尾定格球场，小结上滑至全屏，列出接球分布、待核实回合和下场练习。
 
+### 视频号发布
+
+用 `trail-mobile.mp4` 上传正片，单独选择 `cover.jpg` 作为个人主页和分享卡片的封面。正片顶部保留完整球场。时间轴上移 220 像素，底部预留 280 像素给平台文案。发布前请在手机上检查实际遮挡。
+
+[<img src="docs/cover.webp" width="240" alt="3:4 双打复盘封面示例，使用打码实拍和演示数据">](docs/cover.webp)
+
+封面从精彩回合取景。想换画面时，可以告诉 Codex「封面请用第 5 回合击球的一瞬间」。这不会改变视频时长或回合编号。
+
 ## 导出文件
 
 每次运行在当前工作区生成 `outputs/<视频名>-<运行编号>/`。请把两个网页和三个视频放在同一目录。
@@ -93,6 +101,7 @@ $badminton-rally-review "D:\Badminton\match.mp4"
 | 文件 | 用途 |
 |---|---|
 | `trail-mobile.mp4` | 手机上连续看完整复盘 |
+| `cover.jpg` | 视频号封面，1080 × 1440，3:4 |
 | `mobile-review.html` | 按回合、精彩标记和章节跳转 |
 | `clean.mp4` · `trail.mp4` | 对照横版纯净快剪与球路 |
 | `review.html` | 查看逐分记录，切换横版视频，慢放或重看 |
@@ -118,9 +127,10 @@ $py = Join-Path $HOME '.venvs\badminton-rally-review\Scripts\python.exe'
 & $py -B tools/archive.py check matches/MATCH
 & $py -B tools/archive.py verify matches/MATCH --out work/check-01
 & $py -B tools/archive.py render matches/MATCH --out outputs/render-01 --software
+& $py -B tools/archive.py channels matches/MATCH --out outputs/channels-01 --software
 ```
 
-三条命令依次核对文件、复验轨迹与成片、按定稿重新渲染。原片移动后加 `--source '新路径'`。
+前三条命令依次核对文件、复验轨迹与成片、按定稿重新渲染。第四条从已归档的横版球路生成视频号版、封面和复盘页。可加 `--cover-frame N` 指定横版 60 帧/秒时间轴的帧号，从 0 开始。原片移动后加 `--source '新路径'`。
 
 </details>
 

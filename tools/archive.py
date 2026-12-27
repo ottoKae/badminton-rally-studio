@@ -23,12 +23,15 @@ def digest(path):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("check", "verify", "render"))
+    parser.add_argument("action", choices=("check", "verify", "render", "channels"))
     parser.add_argument("match", type=Path, help="Local archive folder")
     parser.add_argument("--source", type=Path, help="Source video if it moved")
     parser.add_argument("--out", type=Path, help="New directory for renders or verification records")
     parser.add_argument("--software", action="store_true")
+    parser.add_argument("--cover-frame", type=int, help="Zero-based 60 fps frame in the landscape trail")
     a = parser.parse_args()
+    if a.cover_frame is not None and a.action != "channels":
+        parser.error("--cover-frame is only used by channels")
     m = a.match.resolve(strict=True)
     spec = read(m / "archive.json")
     source = (a.source or (m / spec["source"])).resolve(strict=True)
@@ -51,6 +54,17 @@ def main():
     from portrait import check, layout, render_edit
     from report import make
     plan = read(m / "portrait/plan.json")
+    if a.action == "channels":
+        # Use the verified, already tracked landscape cut. Keep the archived plan intact.
+        plan.update(layout="channels", cover_frame=a.cover_frame)
+        with TemporaryDirectory(prefix="rally-", dir=out) as tmp:
+            job = Path(tmp)
+            render_edit(plan, job, out, a.software, source=m / "final/trail.mp4")
+            for name in ("verification.json", "shortened.json", "plan.json"):
+                (out / name).write_bytes((job / name).read_bytes())
+            if read(job / "shortened.json"):
+                raise ValueError("Shortened captions. Check the font and text length")
+        return
     original = read(m / "video/timeline.json")
     rows, count = render.timeline(m / "plan")
     if count != plan["main"] or any((r["begin"], r["end"], r["offset"]) !=

@@ -86,6 +86,14 @@ The first two panels use court footage from real exports. The captions, scores a
 - **Study a stroke.** One or two rallies play at half speed. The impact sounds retain their original speed over quieter court ambience.
 - **Plan the next session.** The court freezes as the recap slides up to fill the screen. It shows receiving zones, uncertain calls and a practice suggestion.
 
+### WeChat Channels
+
+Upload `trail-mobile.mp4` as the video and select `cover.jpg` separately for profile and sharing cards. The video keeps the full court. The timeline sits 220 pixels higher, leaving the bottom 280 pixels clear for the platform caption. Check the preview on your phone before posting.
+
+[<img src="docs/cover.webp" width="240" alt="3:4 cover with redacted footage and illustrative numbers">](docs/cover.webp)
+
+The cover uses a frame from a highlight. To change it, ask Codex to use a specific moment, such as contact in rally 5. The video duration and rally numbers stay the same.
+
 ## Exports
 
 Each run creates `outputs/<video-name>-<run-id>/` in the current workspace. Keep both HTML pages and all three videos together.
@@ -93,6 +101,7 @@ Each run creates `outputs/<video-name>-<run-id>/` in the current workspace. Keep
 | File | Use |
 |---|---|
 | `trail-mobile.mp4` | Watch the full portrait review on a phone. |
+| `cover.jpg` | 1080 × 1440 portrait cover for WeChat Channels (3:4). |
 | `mobile-review.html` | Jump to a rally, highlight or chapter. |
 | `clean.mp4` · `trail.mp4` | Compare the clean landscape cut with the shuttle trail. |
 | `review.html` | Read rally notes, switch landscape videos, slow down or replay a point. |
@@ -118,9 +127,10 @@ $py = Join-Path $HOME '.venvs\badminton-rally-review\Scripts\python.exe'
 & $py -B tools/archive.py check matches/MATCH
 & $py -B tools/archive.py verify matches/MATCH --out work/check-01
 & $py -B tools/archive.py render matches/MATCH --out outputs/render-01 --software
+& $py -B tools/archive.py channels matches/MATCH --out outputs/channels-01 --software
 ```
 
-The commands check file digests, verify the tracks and videos, then render from the saved plan. Add `--source 'new-path'` if the recording moved.
+The first three commands check file digests, verify tracks and videos, and render from the saved plan. The fourth uses the archived landscape trail to make the Channels video, cover and player. To select a cover, pass `--cover-frame N` with a zero-based frame number on the 60 fps landscape timeline. Add `--source 'new-path'` if the recording moved.
 
 </details>
 

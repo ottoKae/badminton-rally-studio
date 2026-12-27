@@ -145,8 +145,9 @@ def encode(source: Path, movie: Path, plan: dict, directory: Path, software: boo
         args += ['-i', str(path)]
     closing_index = idx+3+len(replay)
     args += ['-framerate','60','-i','closing.png']
-    top = layout.FOOTER-layout.TOP
-    footer = layout.TRACK_Y-layout.FOOTER
+    bottom = layout.FOOTER - layout.lift(plan)
+    top = bottom-layout.TOP
+    footer = layout.track_y(plan) - bottom
     h = layout.TRACK_H
     freeze,begin,finish = closing_frames(plan)
     u = f'clip((t*60-{begin})/{finish-begin},0,1)'
@@ -166,7 +167,7 @@ def encode(source: Path, movie: Path, plan: dict, directory: Path, software: boo
         f'[labels]crop=1080:{footer}:0:{top}[legend]',
         f'[below]crop=1080:{1304-top-footer-h}:0:{top+footer+h}[bottom]',
         '[game][bar][page]vstack=inputs=3:shortest=1,settb=1/60,setpts=N[body]',
-        f'[{closing_index}:v]scale=1080:{layout.FOOTER}:out_color_matrix=bt709,setsar=1,format=yuva420p[closing]',
+        f'[{closing_index}:v]scale=1080:{bottom}:out_color_matrix=bt709,setsar=1,format=yuva420p[closing]',
         f"[body][closing]overlay=x=0:y='{y}':eval=frame:enable='gte(t*60,{begin})':repeatlast=1[scene]",
         '[scene][legend][progress][bottom]vstack=inputs=4:shortest=1,settb=1/60,setpts=N,setsar=1[out]']
     (directory / 'graph.txt').write_text(';\n'.join(graph), encoding='utf8')

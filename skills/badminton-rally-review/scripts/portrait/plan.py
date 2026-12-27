@@ -218,7 +218,8 @@ def make_plan(data):
                 raise ValueError(f'Overlapping or unordered {key} at {a[key]}')
     contacts = {str(r['number']): sorted({round(float(s[k])+(r['offset']-r['begin'])/60,5)
                 for s in r['shots'] for k in ('t','receiver_t')}) for r in rows}
-    return dict(main=main,total=cursor,count=n,neutral=neutral,identity=label,
+    return dict(layout=edit.get('layout', 'channels'), cover_frame=edit.get('cover_frame'),
+                main=main,total=cursor,count=n,neutral=neutral,identity=label,
                 stars=stars,sections=sections(panels),contacts=contacts,
                 score=dict(score),zones=dict(zones),uncertain=[r['number'] for r in rows if r['winner']=='?'],
                 inferred=any(r['basis']=='next_serve' for r in rows),
