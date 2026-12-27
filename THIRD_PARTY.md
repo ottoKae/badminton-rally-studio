@@ -6,4 +6,4 @@
 
 脚本与配置的 SHA-256 见 [bridge.py](skills/badminton-rally-review/scripts/bridge.py)。权重摘要见 [infer.py](skills/badminton-rally-review/scripts/track/infer.py)。恢复命令只在文件缺失时写入，已有文件内容不同则报错。
 
-FFmpeg、Python 环境、系统字体和辅助视频技能由本机提供。Git 不包含这些组件。此项目没有为自编部分指定开源许可。
+FFmpeg、Python 环境、系统字体和辅助视频技能由本机提供。Git 不包含这些组件。本项目的自编部分采用 [MIT 许可](LICENSE)。第三方组件各自的许可及来源见上文。
