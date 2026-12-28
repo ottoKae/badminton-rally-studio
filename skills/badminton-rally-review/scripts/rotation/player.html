@@ -82,7 +82,7 @@ input{max-width:100%}
       <label>试算回合 <select id="pending"></select></label>
       <label>归属 <select id="award"><option value="?">不计分</option><option value="B">B 队</option><option value="A">A 队</option></select></label>
       <p class="a" id="sim"></p>
-      <small>只试算最近一次校准后的单个待核回合。假设其他待核球和缺录期间均未得分。试算不改视频和逐分表。</small>
+      <small>只试算所选回合结束时的比分。不会改变后续比分、终场结果或逐分表。</small>
     </div>
   </div>
   <div class="row"><a href="scorecard.csv" download>保存逐分表 CSV</a> · <a href="cover.jpg">查看封面</a></div>
@@ -158,18 +158,18 @@ for(const item of gallery){
 q('clothes').hidden=!q('gallery').childElementCount;
 const finalScore=rows.at(-1).after;
 const uncertain=data.pending;
-q('estimate').textContent='按记录累计 B∶A　'+score(finalScore)+(uncertain?'　·　终场待核':'　·　以现场记录为准');
+q('estimate').textContent=uncertain?'按记录累计 B∶A　'+score(finalScore)+'　·　终场待核':
+  '终场 B∶A　'+score(finalScore)+'　·　'+data.finish.winner+' 队获胜';
 q('estimate').className=uncertain?'gold':'a';
-const lastAnchor=Math.max(0,rows.findLastIndex(r=>r.adjust));
-for(const r of rows.slice(lastAnchor)){
+for(const r of rows){
   if(r.winner==='?') add(q('pending'),'option','第 '+r.id+' 回合').value=r.id;
 }
 if(q('pending').length){
   q('simulation').hidden=false;
   function simulate(){
-    const trial=finalScore.slice(), team=q('award').value;
+    const trial=byId.get(+q('pending').value).before.slice(), team=q('award').value;
     if(team!=='?') trial[team==='A'?0:1]++;
-    q('sim').textContent='第 '+q('pending').value+' 回合试算 B∶A　'+score(trial);
+    q('sim').textContent='第 '+q('pending').value+' 回合结束时试算 B∶A　'+score(trial);
   }
   q('pending').onchange=q('award').onchange=simulate;
   simulate();
@@ -196,6 +196,7 @@ function sync(){
     const result={'A':'A 队得分','B':'B 队得分','?':'待核','LET':'重发'}[r.winner];
     const serve=r.server==='?'?'发球方待核':r.server+' 队发球';
     add(el,'b','第 '+r.id+' 回合　'+(done?result:serve)+'　B∶A '+score(done?r.after:r.before),(done?r.winner:r.server)==='B'?'b':'a');
+    if(done && r===rows.at(-1)) add(el,'div',q('estimate').textContent,'gold');
     if(r.note) add(el,'p',r.note);
     sides(el,r);
     add(el,'small','原片 '+r.source+' · '+stamp(r.start)+'　'+r.method+

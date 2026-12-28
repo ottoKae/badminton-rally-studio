@@ -87,6 +87,11 @@ def _scorebox(d, row, done, side, target):
 
 
 def _status(plan, row, done):
+    if done and row['id'] == len(plan['rows']) and plan.get('finish'):
+        if plan['pending']:
+            return '录像累计  ·  终场待核'
+        a, b = row['after']
+        return f"{row['winner']} 队获胜  ·  B {b}∶{a} A"
     labels = []
     if row['gap_before']:
         labels.append('缺录')
@@ -219,6 +224,10 @@ def summaries(plan):
     elif plan['step']:
         headline = f"比分累计，每 {plan['step']} 分换人"
     footer = '按录像与报分累计，终场比分待核。' if plan['pending'] else '按录像累计，终场比分以现场记录为准。'
+    if plan.get('finish') and not plan['pending']:
+        last = rows[-1]
+        a, b = last['after']
+        footer = f"第 {last['id']} 回合，{last['winner']} 队拿下最后一分。终场 B {b} ∶ {a} A。"
     results = []
     for page in range(pages):
         batch = groups[page * len(groups) // pages:(page + 1) * len(groups) // pages]
@@ -266,7 +275,10 @@ def cover(plan, court):
     for y in (465, 1090):
         d.line((0, y, W, y), A, 6)
     _text(d, 68, 1190, f"{len(plan['rows'])} 个回合", 56)
-    _text(d, 1004, 1190, '录像累计', 40, MINT, 'r')
+    result = '录像累计'
+    if plan.get('finish'):
+        result = '终场待核' if plan['pending'] else f"终场  ·  {plan['finish']['winner']} 队获胜"
+    _text(d, 1004, 1190, result, 40, MINT, 'r')
     for i, team in enumerate('BA'):
         x = 68 + i * 500
         _text(d, x, 1320, team + ' 队', 50, TEAM[team])

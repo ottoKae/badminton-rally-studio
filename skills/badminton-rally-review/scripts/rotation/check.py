@@ -10,6 +10,26 @@ import numpy as np
 from PIL import Image, __version__ as pillow_version
 
 
+def _final_panel(video, plan):
+    """Read the two tally grids and point badges from the last normal-speed frame."""
+    frame = plan['main'] - 1
+    pixels = sp.check_output([
+        'ffmpeg', '-v', 'error', '-nostdin', '-ss', f'{frame / 60:.8f}', '-i', video,
+        '-frames:v', '1', '-vf', 'crop=1080:560:0:980', '-pix_fmt', 'gray', '-f', 'rawvideo', '-'])
+    image = np.frombuffer(pixels, dtype='u1').reshape(560, 1080)
+    result = {}
+    for team, left in [('B', 53), ('A', 553)]:
+        strokes = 0
+        for cell in range(20):
+            x = left + 45 + cell % 5 * 84
+            y = 286 + cell // 5 * 67
+            for u, v in [(16, 5), (29, 16), (43, 27), (11, 38), (40, 52)]:
+                patch = image[y+v-1:y+v+2, x+u-1:x+u+2]
+                strokes += int(patch.mean() > 145)
+        result[team] = dict(strokes=strokes, plus=bool(image[53:63, left+341:left+353].mean() > 145))
+    return result
+
+
 def verify(plan, out, job):
     video = out/'trail-channels.mp4'
     info = json.loads(sp.check_output(['ffprobe', '-v', 'error', '-show_streams', '-show_chapters',
@@ -52,6 +72,25 @@ def verify(plan, out, job):
             all(g['first'] in {k['id'] for k in data['gallery']} for g in plan['groups']),
         'Full decode': decode.returncode==0,
     }
+    panel = None
+    if 'finish' in plan:
+        last = plan['rows'][-1]
+        finish = plan['finish']
+        panel = _final_panel(video, plan)
+        a_score, b_score = last['after']
+        checks['Final point, totals and source agree across the player and scorecard'] = (
+            data['finish'] == finish and data['rows'][-1] == last and
+            rows[-1]['判分依据'] == last['method'] and
+            rows[-1]['本球得分'] == {'?': '待核', 'LET': '重发'}.get(last['winner'], last['winner']) and
+            [int(rows[-1]['球前A']), int(rows[-1]['球前B'])] == last['before'] and
+            last['after'] == plan['groups'][-1]['close'] and
+            (plan['pending'] if finish['source'] == 'unresolved' else
+             (not plan['pending'] and finish['winner'] == last['winner'] and
+              [finish['score_a'], finish['score_b']] == last['after'])))
+        checks['Encoded final tally and +1 on the correct side'] = all(
+            panel[team]['strokes'] == ((value - 1) % 100 + 1 if value else 0) and
+            panel[team]['plus'] == (last['winner'] == team)
+            for team, value in [('B', b_score), ('A', a_score)])
     hashes = {}
     for name in ('trail-channels.mp4','channels-review.html','cover.jpg','scorecard.csv'):
         with (out/name).open('rb') as f:
@@ -63,6 +102,7 @@ def verify(plan, out, job):
                   ffmpeg=sp.check_output(['ffmpeg','-version'], encoding='utf8').splitlines()[0],
                   pillow=pillow_version, numpy=np.__version__, seed=0, inputs='recordings.json and session/',
                   checks=checks, ok=all(checks.values()), sha256=hashes,
+                  finish=plan.get('finish'), final_panel=panel,
                   rallies=len(rows), rounds=len(plan['groups']), score=plan['rows'][-1]['after'], warnings=plan['warnings'],
                   tracked_rallies=sum(r['tracked']>0 for r in plan['rows']),
                   pending=[r['id'] for r in plan['rows'] if r['winner']=='?'],

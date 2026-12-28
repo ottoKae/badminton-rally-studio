@@ -165,6 +165,62 @@ def build(session: Path, durations: list[float]) -> dict:
     return dict(plan, rows=rows, groups=groups, main=offset, warnings=warnings, pending=pending)
 
 
+def review_finish(plan, finish):
+    """Cross-check an independently reviewed ending before publishing any files."""
+    last = plan['rows'][-1]
+    a, b = last['before']
+    first_near = plan['rows'][0]['near']
+    left = '近场' if first_near == 'B' else '远场'
+    right = '远场' if first_near == 'B' else '近场'
+
+    def stop(reason):
+        raise SystemExit(
+            f"暂停出片。{reason}\n"
+            f"第 {last['id']} 回合，原片 {last['source']}，{last['start']:.2f}–{last['end']:.2f} 秒。"
+            f"球前左 B {b} ∶ 右 A {a}，逐球表末球为 {last['winner']}。\n"
+            f"请先核对末拍和终场报分。证据不足或互相矛盾时，先问用户："
+            f"末球归左 B 队（开场{left}）还是右 A 队（开场{right}）？"
+            "终场 B 队、A 队各多少分？请分别标明队名。"
+        )
+
+    if not isinstance(finish, dict):
+        stop('缺少独立的末球和终场核对记录。请核对 rotation.json 的 finish。')
+    if type(finish.get('rally')) is not int or finish['rally'] != last['id']:
+        stop('核对记录与当前最后一个回合不符。')
+    source = finish.get('source')
+    if source == 'unresolved':
+        # Only on an explicit request for a pending version. Never claim a winner.
+        if set(finish) != {'source', 'rally'}:
+            stop('待核版不可同时声明终场比分或胜方。')
+        plan['pending'] = True
+        plan['finish'] = finish
+        return
+    if source not in ('user', 'recording'):
+        stop('未注明末球与终场比分的核对依据。')
+    winner = finish.get('winner')
+    if winner not in ('A', 'B') or winner != last['winner']:
+        stop('末球归属未定，或与逐球表不一致。请先复核原片和用户答复。')
+    final = [finish.get('score_a'), finish.get('score_b')]
+    if any(type(x) is not int or x < 0 for x in final):
+        stop('终场分数必须分别注明 A 队与 B 队的非负整数分数。')
+    expected = [a + int(winner == 'A'), b + int(winner == 'B')]
+    if final != expected or last['after'] != final or plan['groups'][-1]['close'] != final:
+        stop(f'末球归 {winner} 队时应为左 B {expected[1]} ∶ 右 A {expected[0]}，'
+             f'与核对值左 B {final[1]} ∶ 右 A {final[0]} 不符。请勿倒推补分。')
+    target = plan['target']
+    if max(a, b) >= target or max(final) != target or any(
+            max(r['after']) >= target for r in plan['rows'][:-1]):
+        stop(f'末球未使胜方首次达到目标 {target} 分。请核对赛制、缺录和结束位置。')
+    if source == 'recording' and plan['pending']:
+        stop('仍有待核回合、缺录或分轮疑点。请先向用户确认末球与终场比分。')
+
+    # An explicit result does not assign earlier disputed rallies or change their scores.
+    plan['finish'] = dict(source=source, rally=last['id'], winner=winner,
+                          score_a=final[0], score_b=final[1])
+    plan['pending'] = False
+    last['method'] = '用户确认末球及终场比分' if source == 'user' else '末球及终场报分已核对'
+
+
 def _safe(text):
     # Preserve free text but prevent formulas when opened in a spreadsheet.
     return "'" + text if text.lstrip(' \t\r\n\ufeff').startswith(('=', '+', '-', '@', '＝', '＋', '－', '＠')) else text

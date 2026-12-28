@@ -91,6 +91,9 @@ def run(a, src, session, job, out, profile, call):
     _schedule(plan)
     for warning in plan['warnings']:
         print('Review:', warning, flush=True)
+    # Existing archives may predate finish records. Rechecking them never publishes.
+    if a.action != 'verify' or 'finish' in config:
+        score.review_finish(plan, config.get('finish'))
     key = hashlib.sha256(json.dumps(plan, sort_keys=True).encode()).hexdigest()
     a_score, b_score = plan['rows'][-1]['after']
     print(f"Rotation: {len(plan['rows'])} rallies, {len(plan['groups'])} lineups, "
