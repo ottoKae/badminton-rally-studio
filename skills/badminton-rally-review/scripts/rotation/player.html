@@ -52,7 +52,7 @@ input{max-width:100%}
 <section>
   <small id="overview"></small>
   <h1>多人轮转赛</h1>
-  <b class="a">左 · A 队</b>　<b class="b">右 · B 队</b>　换人后累计计分
+  <b class="b">左 · B 队</b>　<b class="a">右 · A 队</b>　换人后累计计分
   <div id="live" class="box"></div>
   <h2>按轮次跳转</h2>
   <div id="rounds"></div>
@@ -70,17 +70,17 @@ input{max-width:100%}
     <summary>每轮得分与累计分</summary>
     <p class="muted" id="rules"></p>
     <table>
-      <thead><tr><th>轮次</th><th>回合</th><th>本轮 A∶B</th><th>累计 A∶B</th><th>领先</th></tr></thead>
+      <thead><tr><th>轮次</th><th>回合</th><th>本轮 B∶A</th><th>累计 B∶A</th><th>领先</th></tr></thead>
       <tbody id="totals"></tbody>
     </table>
-    <p class="muted">本轮得分只计记录中已判的球。累计分含现场报分校准。待核和重发不加分。</p>
+    <p class="muted">本轮得分只计记录中已判的球。累计分含现场报分校准。换人衔接无缺录时，下一轮开场报分也用于上一轮末的累计分。待核和重发不加分。</p>
   </details>
   <div class="box">
     <b id="estimate"></b>
     <div class="row" id="doubts"></div>
     <div id="simulation" hidden>
       <label>试算回合 <select id="pending"></select></label>
-      <label>归属 <select id="award"><option value="?">不计分</option><option value="A">A 队</option><option value="B">B 队</option></select></label>
+      <label>归属 <select id="award"><option value="?">不计分</option><option value="B">B 队</option><option value="A">A 队</option></select></label>
       <p class="a" id="sim"></p>
       <small>只试算最近一次校准后的单个待核回合。假设其他待核球和缺录期间均未得分。试算不改视频和逐分表。</small>
     </div>
@@ -93,7 +93,9 @@ const data=__DATA__;
 const {rows, groups, replays=[], gallery=[]}=data;
 const q=id=>document.getElementById(id), v=q('movie');
 const byId=new Map(rows.map(r=>[r.id,r]));
-const score=pair=>pair.join('∶');
+const score=([a,b])=>b+'∶'+a;
+const signed=n=>n>0?'+'+n:String(n);
+const correction=r=>'校准至 B∶A '+score(r.before)+'（B '+signed(r.delta[1])+' / A '+signed(r.delta[0])+'）';
 const stamp=sec=>Math.floor(sec/60)+':'+String(Math.floor(sec%60)).padStart(2,'0');
 const time=frame=>stamp(frame/60);
 function add(parent,tag,text,cls=''){
@@ -115,18 +117,19 @@ function button(parent,label,frame,cls=''){
   return b;
 }
 function sides(el,r){
-  add(el,'div','A 队 · '+(r.near==='A'?'近场':'远场')+'　'+(r.lineup_a||'阵容未标注'),'a');
   add(el,'div','B 队 · '+(r.near==='B'?'近场':'远场')+'　'+(r.lineup_b||'阵容未标注'),'b');
+  add(el,'div','A 队 · '+(r.near==='A'?'近场':'远场')+'　'+(r.lineup_a||'阵容未标注'),'a');
 }
 for(const warning of data.warnings || []) add(q('rules').parentElement,'p',warning,'gold');
 q('overview').textContent='目标 '+data.target+' 分　/　'+groups.length+' 轮　/　'+rows.length+' 个回合';
-q('rules').textContent='开场 '+score(data.opening)+'。每笔 1 分，写满一个「正」字为 5 分。'+
-  (data.step?'换人参考间隔为 '+data.step+' 分。':'')+'轮次按实际换人记录划分。';
+q('rules').textContent='开场 B∶A　'+score(rows[0].before)+'。每笔 1 分，写满一个「正」字为 5 分。'+
+  (data.step?'任一队累计先到下一个 '+data.step+' 分档就换人，比分继续累计。':'')+'轮次按实际换人记录划分。';
 for(const g of groups){
   const b=button(q('rounds'),'第 '+g.k+' 轮',g.offset);
   add(b,'span',time(g.offset));
   const tr=q('totals').insertRow();
-  button(tr.insertCell(),g.k,g.offset);
+  const roundLink=button(tr.insertCell(),g.k,g.offset);
+  if(g.goal) roundLink.title='累计目标 '+g.goal+' 分';
   const diff=g.close[0]-g.close[1];
   for(const value of [g.first+'–'+g.last,score(g.add),score(g.close),diff===0?'平':(diff>0?'A +':'B +')+Math.abs(diff)])
     tr.insertCell().textContent=value;
@@ -135,7 +138,7 @@ for(const r of rows){
   if(r.star) button(q('stars'),'★ '+r.id+' · '+time(r.offset),r.offset,'gold');
   const flags=[];
   if(r.gap_before) flags.push('前有缺录');
-  if(r.adjust) flags.push('校准至 '+score(r.before));
+  if(r.adjust) flags.push(correction(r));
   if(r.winner==='?') flags.push('待核');
   if(r.winner==='LET') flags.push('重发');
   if(flags.length) button(q('doubts'),'第 '+r.id+' 回合 · '+flags.join(' · '),r.offset);
@@ -154,8 +157,8 @@ for(const item of gallery){
 }
 q('clothes').hidden=!q('gallery').childElementCount;
 const finalScore=rows.at(-1).after;
-const uncertain=!!data.warnings?.length || rows.some(r=>r.gap_before||r.winner==='?') || Math.max(...finalScore)<data.target;
-q('estimate').textContent='按记录累计　'+score(finalScore)+(uncertain?'　·　终场待核':'　·　以现场记录为准');
+const uncertain=data.pending;
+q('estimate').textContent='按记录累计 B∶A　'+score(finalScore)+(uncertain?'　·　终场待核':'　·　以现场记录为准');
 q('estimate').className=uncertain?'gold':'a';
 const lastAnchor=Math.max(0,rows.findLastIndex(r=>r.adjust));
 for(const r of rows.slice(lastAnchor)){
@@ -166,7 +169,7 @@ if(q('pending').length){
   function simulate(){
     const trial=finalScore.slice(), team=q('award').value;
     if(team!=='?') trial[team==='A'?0:1]++;
-    q('sim').textContent='第 '+q('pending').value+' 回合试算　'+score(trial);
+    q('sim').textContent='第 '+q('pending').value+' 回合试算 B∶A　'+score(trial);
   }
   q('pending').onchange=q('award').onchange=simulate;
   simulate();
@@ -192,11 +195,11 @@ function sync(){
   }else{
     const result={'A':'A 队得分','B':'B 队得分','?':'待核','LET':'重发'}[r.winner];
     const serve=r.server==='?'?'发球方待核':r.server+' 队发球';
-    add(el,'b','第 '+r.id+' 回合　'+(done?result:serve)+'　'+score(done?r.after:r.before),'a');
+    add(el,'b','第 '+r.id+' 回合　'+(done?result:serve)+'　B∶A '+score(done?r.after:r.before),(done?r.winner:r.server)==='B'?'b':'a');
     if(r.note) add(el,'p',r.note);
     sides(el,r);
     add(el,'small','原片 '+r.source+' · '+stamp(r.start)+'　'+r.method+
-      (r.adjust?' · 球前报分校准至 '+score(r.before):'')+(r.gap_before?' · 此前有缺录':''));
+      (r.adjust?' · 球前报分'+correction(r):'')+(r.gap_before?' · 此前有缺录':''));
   }
   if(round!==r.round){
     round=r.round;

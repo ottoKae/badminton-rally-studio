@@ -92,8 +92,9 @@ def run(a, src, session, job, out, profile, call):
     for warning in plan['warnings']:
         print('Review:', warning, flush=True)
     key = hashlib.sha256(json.dumps(plan, sort_keys=True).encode()).hexdigest()
+    a_score, b_score = plan['rows'][-1]['after']
     print(f"Rotation: {len(plan['rows'])} rallies, {len(plan['groups'])} lineups, "
-          f"reviewed score {plan['rows'][-1]['after']}", flush=True)
+          f"reviewed score B:A {b_score}:{a_score}", flush=True)
     if a.action == 'verify':
         from .check import verify
         saved = json.loads((job/'rotation-plan.json').read_text(encoding='utf8'))

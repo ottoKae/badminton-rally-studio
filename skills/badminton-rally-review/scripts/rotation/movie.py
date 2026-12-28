@@ -10,57 +10,137 @@ import wave
 import numpy as np
 from PIL import Image
 
-from portrait.sound import _room
 from . import layout
 
 FF = ['ffmpeg', '-nostdin', '-v', 'error', '-xerror']
 W, H, FIELD = 1080, 1920, 608
+SUMMARY_FRAMES = 10 * 60
+LIFT_FRAMES = 66
+
+RATE = 48000
+SAMPLES = RATE // 60
+
+
+def _filter(x, cutoff):
+    # Squared Butterworth response for a zero-phase low cut. Reflect the edges
+    # and discard the overlap so even a long rally only needs short FFTs.
+    size, pad = 65536, 2048
+    freq = np.tan(np.pi * np.fft.rfftfreq(size)) ** 4
+
+    def highpass(hz):
+        return freq / (freq + np.tan(np.pi * hz / RATE) ** 4)
+
+    gain = highpass(cutoff)
+    x = np.pad(x, ((pad, pad), (0, 0)), mode='reflect')
+    result = np.empty_like(x[pad:-pad])
+    step = size - 2*pad
+    for i in range(0, len(result), step):
+        block = np.fft.rfft(x[i:i+size], n=size, axis=0)
+        filtered = np.fft.irfft(block * gain[:, None], axis=0)
+        result[i:i+step] = filtered[pad:pad+min(step, len(result)-i)]
+    return result
+
+
+def _rally(x, last, quiet):
+    # A single gain per stereo cut keeps speech, footwork and the room intact.
+    x = _filter(x, 59)
+    block = min(RATE // 10, len(x))
+    powers = np.mean(x[:len(x)//block*block].reshape(-1, 2*block)**2, axis=1)
+    db = 10 * np.log10(np.percentile(powers, 62) + 1e-12)
+    cut = np.clip(3.15 + .49*(db + 28), 3.1, 6.75)
+    if quiet:
+        cut = max(5.45, cut)
+    x += .27 * _filter(x, 3250)
+    gain = min(10**(-cut/20), .98 / (np.max(np.abs(x)) + 1e-12))
+    x *= gain
+    head = min(240, len(x)//2)
+    tail = min(7200, len(x)//2) if last else head
+    x[:head] *= np.linspace(0, 1, head)[:, None]
+    x[-tail:] *= np.linspace(1, 0, tail)[:, None]
+    return x, round(float(-20*np.log10(gain)), 2)
+
+
+def _collect_room(src, quiet):
+    # Search the complete recording, including pauses cut from normal play.
+    # Keep a small pool across files, deprioritizing sudden hits and shouts.
+    while raw := src.read(4 * RATE * 3 // 2):
+        x = np.frombuffer(raw, '<i2').reshape(-1, 2).astype('f') / 32768
+        peak = np.max(np.abs(x))
+        if peak == 0 or (len(x) < RATE // 2 and quiet):
+            continue
+        level = float(np.sqrt(np.mean(x*x)) + .1*peak)
+        quiet.append((level, x))
+        quiet.sort(key=lambda item: item[0])
+        del quiet[8:]
+
+
+def _ambience(quiet, plan):
+    length = (plan['total'] - plan['main']) * SAMPLES
+    bed = np.zeros((length, 2), dtype='f')
+    pieces = []
+    for level, x in quiet:
+        # If there is no lull, use just a short low-energy stretch so a
+        # whole phrase or a sequence of hits cannot loop over the replay.
+        if level > .04:
+            n = min(len(x), RATE // 4)
+            windows = x[:len(x)//n*n].reshape(-1, n, 2)
+            x = windows[np.argmin(np.mean(windows**2, axis=(1, 2)))]
+        x = _filter(x, 80)
+        x *= min(1, .0025 / (np.sqrt(np.mean(x*x)) + 1e-12),
+                 .016 / (np.max(np.abs(x)) + 1e-12))
+        pieces.append(x)
+    if not pieces:
+        return bed
+    overlap = min(16800, min(map(len, pieces))//3)
+    ramp = np.linspace(0, np.pi/2, overlap)[:, None]
+    end = 0
+    for x in itertools.cycle(pieces):
+        start = end - overlap if end else 0
+        if end:
+            bed[start:end] *= np.cos(ramp)
+            bed[start:end] += x[:overlap] * np.sin(ramp)
+        stop = min(length, start+len(x))
+        bed[end:stop] = x[end-start:stop-start]
+        end = stop
+        if end == length:
+            break
+    recap = (plan['end'] - plan['main']) * SAMPLES
+    bed[recap:] *= np.linspace(1, .42, length-recap)[:, None]
+    n = min(length, RATE // 5)
+    bed[:n] *= np.linspace(0, 1, n)[:, None]
+    n = min(length, 3*RATE)
+    bed[-n:] *= np.linspace(1, 0, n)[:, None]
+    return bed
 
 
 def _audio(plan, records, stage):
     # Decode one source at a time. Audio and picture use the same exclusive end frame.
-    room = None
+    quiet, cuts = [], []
     with wave.open(str(stage/'court.wav'), 'wb') as audio:
-        audio.setparams((2, 2, 48000, 0, 'NONE', 'not compressed'))
+        audio.setparams((2, 2, RATE, 0, 'NONE', 'not compressed'))
         for part, rallies in itertools.groupby(plan['rows'], key=lambda r: r['source']):
             pcm = stage/'source.pcm'
             sp.run(FF + ['-i', records[part-1]['path'], '-vn', '-map', '0:a:0',
-                         '-ar', '48000', '-ac', '2', '-f', 's16le', pcm], check=True)
+                         '-ar', str(RATE), '-ac', '2', '-f', 's16le', pcm], check=True)
             with pcm.open('rb') as src:
+                _collect_room(src, quiet)
                 for r in rallies:
-                    src.seek(r['st'] * 800 * 4)
-                    count = (r['en'] - r['st']) * 800
+                    src.seek(r['st'] * SAMPLES * 4)
+                    count = (r['en'] - r['st']) * SAMPLES
                     raw = src.read(count * 4)
                     if len(raw) < (count - 2400) * 4:
                         raise ValueError('Incomplete audio for rally ' + str(r['id']))
-                    x = np.frombuffer(raw.ljust(count*4, b'\0'), '<i2').reshape(-1, 2).copy()
-                    if room is None or (len(room) < 48000 and len(x) > len(room)):
-                        room = x[:48000*8].copy()
-                    n = min(240, len(x)//2)
-                    tail = min(7200, len(x)//2) if r is plan['rows'][-1] else n
-                    x[:n] = np.rint(x[:n]*np.linspace(0, 1, n)[:, None])
-                    x[-tail:] = np.rint(x[-tail:]*np.linspace(1, 0, tail)[:, None])
-                    audio.writeframes(x.tobytes())
+                    x = np.frombuffer(raw.ljust(count*4, b'\0'), '<i2').reshape(-1, 2)
+                    y, cut = _rally(x.astype('f') / 32768, r is plan['rows'][-1],
+                                    r['id'] in plan['quiet_rallies'])
+                    cuts.append(cut)
+                    audio.writeframes(np.rint(y*32768).astype('<i2').tobytes())
             pcm.unlink()
-        if audio.tell() != plan['main']*800:
+        if audio.tell() != plan['main']*SAMPLES:
             raise ValueError('Cut audio is out of sync')
-        # Only the quiet spectrum survives, never the original hits or words.
-        bed = _room(room.astype(float)/32768)
-        bed *= min(.30, .004/(np.mean(bed**2)**.5 + 1e-12))
-        overlap = min(12000, len(bed)//4)
-        alpha = np.linspace(0, 1, overlap)[:, None]
-        bed[:overlap] = bed[:overlap]*alpha + bed[-overlap:]*(1-alpha)
-        remaining = (plan['total']-plan['main'])*800
-        first = True
-        while remaining:
-            x = bed[:min(remaining, len(bed)-overlap)].copy()
-            if first:
-                n = min(len(x), 4800)
-                x[:n] *= np.linspace(0, 1, n)[:, None]
-                first = False
-            x *= np.minimum(1, np.arange(remaining, remaining-len(x), -1)/96000)[:, None]
-            audio.writeframes(np.clip(np.rint(x*32768), -32768, 32767).astype('<i2').tobytes())
-            remaining -= len(x)
+        bed = _ambience(quiet, plan)
+        audio.writeframes(np.rint(bed*32768).astype('<i2').tobytes())
+        plan['audio'] = dict(attenuation_db=cuts, room_clips=len(quiet))
 
 
 def _frames(rec, rows, folder):
@@ -91,8 +171,9 @@ def _frames(rec, rows, folder):
 def _chapters(stage, plan, pages):
     entries = plan['chapters']
     for i in range(len(pages)):
-        entries.append((plan['end'] + 540*i, f'本场小结 {i+1}'))
-    plan['total'] = plan['end'] + len(pages)*540
+        title = '本场小结' if len(pages) == 1 else f'本场小结 {i+1}'
+        entries.append((plan['end'] + SUMMARY_FRAMES*i, title))
+    plan['total'] = plan['end'] + len(pages)*SUMMARY_FRAMES
     with (stage/'chapters.ffmeta').open('w', encoding='utf8', newline='\n') as f:
         f.write(';FFMETADATA1\n')
         for (start, title), (end, _) in zip(entries, entries[1:]+[(plan['total'], '')]):
@@ -107,7 +188,7 @@ def _movie(plan, records, job, stage, pages, software):
                 '-i', 'chapters.ffmeta', '-map', '0:v:0', '-map', '1:a:0', '-map_metadata', '2',
                 '-map_chapters', '2', '-vf', 'scale=out_color_matrix=bt709,format=yuv420p',
                 '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709',
-                '-c:v', *codec, '-g', '120', '-c:a', 'aac', '-b:a', '192k', '-movflags',
+                '-c:v', *codec, '-g', '120', '-c:a', 'aac', '-b:a', '256k', '-movflags',
                 '+faststart', 'trail-channels.mp4']
     tick = 0
     def at(frame):
@@ -135,8 +216,13 @@ def _movie(plan, records, job, stage, pages, software):
     with sp.Popen(cmd, cwd=stage, stdin=sp.PIPE) as proc:
         rows = plan['rows']
         cover = next((r for r in rows if r['star']), max(rows, key=lambda r: r['en']-r['st']))
-        batches = [(0, list(group)) for _, group in itertools.groupby(
-            rows, lambda r: (r['source'], r['crop']))]
+        # Bound the depth of FFmpeg's select expression on full rotation matches.
+        # _frames uses the original source clock and offsets across batch boundaries.
+        batches = []
+        batch_size = 60
+        for _, group in itertools.groupby(rows, lambda r: (r['source'], r['crop'])):
+            items = list(group)
+            batches.extend((0, items[i:i+batch_size]) for i in range(0, len(items), batch_size))
         batches.extend((i, [rows[r['id']-1]]) for i, r in enumerate(plan['replays'], 1))
         gallery = []
         for replay, batch in batches:
@@ -169,9 +255,9 @@ def _movie(plan, records, job, stage, pages, software):
         for page in pages:
             last = canvas.copy()
             canvas = np.array(page)
-            for i in range(540):
-                if i < 60:
-                    height = round(H*(1-(1-i/60)**3))
+            for i in range(SUMMARY_FRAMES):
+                if i < LIFT_FRAMES:
+                    height = round(H*(1-(1-i/LIFT_FRAMES)**3))
                     if height:
                         last[H-height:] = canvas[:height]
                     emit(last)

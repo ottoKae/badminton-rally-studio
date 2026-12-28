@@ -6,7 +6,7 @@ from pathlib import Path
 
 FIELDS = ('id,source,start,end,round,near,server,winner,gap_before,score_a,score_b,'
           'lineup_a,lineup_b,note,star,replay').split(',')
-DEFAULTS = dict(target=100, step=None, opening=[0, 0])
+DEFAULTS = dict(target=100, step=10, opening=[0, 0])
 
 
 def init(session: Path):
@@ -74,6 +74,31 @@ def _award(r, following):
     return r['winner'], {'?': '待核，未计分', 'LET': '重发，未计分'}.get(r['winner'], '逐球标注')
 
 
+def _review_rotations(groups, rows, step, target, warnings):
+    # A verified call at a continuous handover also closes the outgoing round.
+    # Keep the counted end and the rally awards intact for the local audit.
+    previous_goal = 0
+    for g in groups:
+        g['counted'] = g['close']
+        following = rows[g['last']] if g['last'] < len(rows) else None
+        if following and following['adjust'] and not following['gap_before']:
+            g['close'] = following['before']
+        if step is None:
+            continue
+        # The leading cumulative score sets one shared milestone for both teams.
+        # A short count at a filmed substitution must not repeat the same stage.
+        next_score = (max(g['open']) // step + 1) * step
+        goal = min(target, max(next_score, previous_goal + step))
+        g['goal'] = previous_goal = goal
+        for i in range(g['first'], g['last']):
+            if max(rows[i-1]['after']) >= goal and not rows[i]['adjust']:
+                if goal < target:
+                    warnings.append(f"第 {g['k']} 轮第 {i} 回合后已到 {goal} 分，仍有同轮录像，请核对阵容和报分")
+                break
+        if following and max(g['close']) != goal:
+            warnings.append(f"第 {g['k']} 轮换人时最高累计 {max(g['close'])} 分，预期 {goal} 分，请核对报分和缺录")
+
+
 def build(session: Path, durations: list[float]) -> dict:
     config = json.loads((session / 'rotation.json').read_text(encoding='utf-8-sig'))
     if not isinstance(config, dict):
@@ -101,6 +126,10 @@ def build(session: Path, durations: list[float]) -> dict:
                 raise ValueError(f'rallies.csv 第 {table.line_num} 行：{error}') from error
     if not rows:
         raise ValueError('请先核对录像并填写 rallies.csv')
+    quiet = config.get('quiet_rallies', [])
+    if not isinstance(quiet, list) or any(type(i) is not int or not 1 <= i <= len(rows) for i in quiet):
+        raise ValueError('quiet_rallies 应为需要进一步降低音量的回合编号列表')
+    plan['quiet_rallies'] = sorted(set(quiet))
     offset = 0
     for i, r in enumerate(rows):
         if r['st'] >= r['en']:
@@ -130,7 +159,10 @@ def build(session: Path, durations: list[float]) -> dict:
         if not target_warned and max(prev['after']) >= plan['target'] and not r['adjust']:
             warnings.append(f"第 {r['id']} 回合前已达到目标分，请复核终场位置")
             target_warned = True
-    return dict(plan, rows=rows, groups=groups, main=offset, warnings=warnings)
+    _review_rotations(groups, rows, plan['step'], plan['target'], warnings)
+    pending = (bool(warnings) or max(score) != plan['target'] or score[0] == score[1]
+               or any(r['gap_before'] or r['winner'] == '?' for r in rows))
+    return dict(plan, rows=rows, groups=groups, main=offset, warnings=warnings, pending=pending)
 
 
 def _safe(text):

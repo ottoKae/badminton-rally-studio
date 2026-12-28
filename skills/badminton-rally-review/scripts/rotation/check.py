@@ -37,12 +37,17 @@ def verify(plan, out, job):
         'All chapter starts within 2 ms': len(chapters)==len(plan['chapters']) and all(
             abs(float(c['start_time']) - pos/60)<.002 and c['tags']['title']==title
             for c, (pos, title) in zip(chapters, plan['chapters'])),
+        'Ten seconds per summary page': plan['total'] - plan['end'] == 600*((len(plan['groups'])+9)//10),
+        'Per-rally audio': len(plan['audio']['attenuation_db']) == len(rows) and
+                           all(db >= (5.45 if i in plan['quiet_rallies'] else 3.1)
+                               for i, db in enumerate(plan['audio']['attenuation_db'], 1)),
         'Cover': cover_size == (1080, 1440),
         'All scores and cuts match CSV': len(rows)==len(plan['rows']) and all(
             [int(c['A累计']), int(c['B累计'])]==r['after'] and int(c['回合'])==r['id'] and
             int(c['轮次'])==r['round'] and abs(float(c['成片秒'])-r['offset']/60)<.001
             for c,r in zip(rows, plan['rows'])),
         'Player timeline and gallery': data['rows']==plan['rows'] and data['total']==plan['total']
+            and data['groups']==plan['groups'] and data['pending']==plan['pending']
             and data['replays']==plan['replays'] and 'trail-channels.mp4' in page and
             all(g['first'] in {k['id'] for k in data['gallery']} for g in plan['groups']),
         'Full decode': decode.returncode==0,

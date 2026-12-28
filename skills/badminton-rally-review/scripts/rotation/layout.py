@@ -39,8 +39,12 @@ def _wing(d, color):
     d.line((72, 93, 88, 101), color, 4)
 
 
+def _title(plan):
+    return '百分轮转赛' if plan['target'] == 100 else f"{plan['target']} 分轮转赛"
+
+
 def _score(pair):
-    return f'{pair[0]} ∶ {pair[1]}'
+    return f'{pair[1]} ∶ {pair[0]}'
 
 
 def _tallies(d, left, value, target, color):
@@ -67,7 +71,7 @@ def _tallies(d, left, value, target, color):
 def _scorebox(d, row, done, side, target):
     team = 'AB'[side]
     color = TEAM[team]
-    left = 53 + 500 * side
+    left = 53 + 500 * (1 - side)
     value = row['after' if done else 'before'][side]
     plus = done and row['winner'] == team
     d.rounded_rectangle((left, 981, left + 474, 1543), 30, CARD,
@@ -85,17 +89,19 @@ def _scorebox(d, row, done, side, target):
 def _status(plan, row, done):
     labels = []
     if row['gap_before']:
-        labels.append('缺录后续拍')
+        labels.append('缺录')
     if row['id'] > 1:
         last = plan['rows'][row['id'] - 2]
         if not row['gap_before'] and last['source'] != row['source']:
-            labels.append('接续录像')
+            labels.append('续拍')
         if last['near'] != row['near']:
-            labels.append('双方换边')
-        if last['crop'] != row['crop'] and last['source'] == row['source']:
+            labels.append('换边')
+        if not row['adjust'] and last['crop'] != row['crop'] and last['source'] == row['source']:
             labels.append('取景变化')
-    if row['adjust']:
-        labels.append('报分校准至 ' + _score(row['before']))
+    if row['adjust'] or (row['id'] == 1 and any(row['before'])):
+        a, b = row['before']
+        label = '校准' if row['adjust'] else '起分'
+        labels.insert(0, f'{label} B {b}∶{a} A')
     elif row['idx'] == 1 and row['id'] > 1:
         labels.append('换人后继续计分')
     return '  ·  '.join(labels) or (row['method'] if done else '录像复盘')
@@ -114,7 +120,7 @@ def _replay(d, plan, row, index):
     for i, line in enumerate(lines):
         _text(d, 101, 1190 + (i - (len(lines) - 1) / 2) * 76, line, size, width=865)
     d.line((103, 1293, 974, 1293), EDGE, 2)
-    for side, team in enumerate('AB'):
+    for side, team in enumerate('BA'):
         y = 1369 + side * 78
         position = '近场' if row['near'] == team else '远场'
         _text(d, 103, y, team + ' 队  ' + position, 36, TEAM[team])
@@ -137,7 +143,7 @@ def panel(plan, row, done: bool, replay_index=0):
     d = ImageDraw.Draw(image)
     now = row['round']
     _wing(d, GOLD if replay_index else A)
-    _text(d, 133, 94, f"{plan['target']} 分轮转赛", 44, width=348)
+    _text(d, 133, 94, _title(plan), 44, width=348)
     _text(d, 59, 843, f"第 {row['id']:03} 回合", 54, width=320)
     if row['star']:
         _text(d, 398, 844, '★', 46, GOLD)
@@ -164,7 +170,7 @@ def panel(plan, row, done: bool, replay_index=0):
     count = len(plan['groups'])
     _text(d, 62, 1724, f'轮转进度    {now} / {count}', 36, width=430)
     partial = row['partial1' if done else 'partial0']
-    _text(d, 1016, 1724, '本轮得分   ' + _score(partial), 34, MINT, 'r', 486)
+    _text(d, 1016, 1724, '本轮可判   B ' + _score(partial) + ' A', 34, MINT, 'r', 486)
     first = (now - 1) // 10 * 10 + 1
     step = 980 // min(10, count - first + 1)
     for j, k in enumerate(range(first, min(first + 10, count + 1))):
@@ -174,52 +180,76 @@ def panel(plan, row, done: bool, replay_index=0):
         _text(d, x + (step - 13) // 2, 1812, f'{k:02}', 36, INK if now == k else WHITE, 'm', step - 20)
     return image
 
+
+def _highlight(batch, rows):
+    # Describe a comeback only when every point in the run is accounted for.
+    def swing(g):
+        a, b = g['open']
+        x, y = g['close']
+        entries = rows[g['first'] - 1:g['last']]
+        if ((a-b)*(x-y) < 0 and g['close'] == g['counted']
+                and not any(r['winner'] == '?' or r['gap_before'] or
+                            (r['idx'] > 1 and any(r['delta'])) for r in entries)):
+            return abs(a-b)
+        return 0
+
+    g = max(batch, key=lambda item: (swing(item), sum(item['add'])))
+    title = f"第 {g['k']} 轮  ·  "
+    if swing(g):
+        side = int(g['close'][1] > g['close'][0])
+        team = 'AB'[side]
+        title += f"{team} 队从 {g['open'][side]} 分追到 {g['close'][side]} 分"
+        detail = f"{team} 队本轮拿下 {g['add'][side]} 分，"
+        detail += f"从落后 {swing(g)} 分到领先 {abs(g['close'][0] - g['close'][1])} 分。"
+    else:
+        title += f"共 {g['last'] - g['first'] + 1} 个回合"
+        detail = f"本轮可判得分  B {_score(g['add'])} A"
+        if g['close'] != g['counted'] or any(any(r['delta']) for r in rows[g['first'] - 1:g['last']]):
+            detail += '，校准差额只计入累计分。'
+    return title, detail
+
+
 def summaries(plan):
     rows, groups = plan['rows'], plan['groups']
     pages = ceil(len(groups) / 10)
-    per_page = ceil(len(groups) / pages)
-    total = _score(rows[-1]['after'])
-    inferred = sum(r['method'] == '下一发球方推断' for r in rows)
-    pending = sum(r['winner'] == '?' for r in rows)
-    lets = sum(r['winner'] == 'LET' for r in rows)
-    gaps = sum(r['gap_before'] for r in rows)
-    anchors = sum(r['adjust'] for r in rows)
+    parts = len({r['source'] for r in rows})
+    headline = '换人后，比分继续累计'
+    if plan['step'] == 10:
+        headline = '比分累计，逢整十换人'
+    elif plan['step']:
+        headline = f"比分累计，每 {plan['step']} 分换人"
+    footer = '按录像与报分累计，终场比分待核。' if plan['pending'] else '按录像累计，终场比分以现场记录为准。'
     results = []
     for page in range(pages):
-        batch = groups[page * per_page:(page + 1) * per_page]
+        batch = groups[page * len(groups) // pages:(page + 1) * len(groups) // pages]
         image = Image.new('RGB', (W, H), BG)
         d = ImageDraw.Draw(image)
         _wing(d, A)
-        _text(d, 142, 94, '多人轮转赛   /   本场小结', 40, A)
-        _text(d, 1010, 94, f'{page + 1} / {pages}', 34, MINT, 'r', 248)
-        _text(d, 65, 250, '录像累计   ' + total, 84, width=948)
-        _text(d, 70, 368, f"{len(groups)} 轮   ·   {len(rows)} 个回合   ·   按发球方推断 {inferred} 分",
+        _text(d, 142, 94, _title(plan) + '   /   本场小结', 40, A, width=740)
+        if pages > 1:
+            _text(d, 1010, 94, f'{page + 1} / {pages}', 34, MINT, 'r', 125)
+        _text(d, 70, 248, headline, 76, width=940)
+        _text(d, 74, 363, f"{parts} 段录像  ·  {len(rows)} 个回合  ·  得分跨轮累计",
               40, MINT, bold=False)
-        # Spread short matches vertically. Balance longer tables across pages.
         step = min(182, 890 // len(batch))
-        bottom = 588 + step * len(batch)
-        d.rounded_rectangle((51, 457, 1029, bottom), 34, CARD)
-        cols = [128, 351, 590, 853]
-        for x, name in zip(cols, ['轮次', '本轮 A∶B', '累计 A∶B', '记录']):
-            _text(d, x, 526, name, 34, MINT, 'm')
+        bottom = 591 + step * len(batch)
+        d.rounded_rectangle((54, 448, 1026, bottom), 32, CARD)
+        _text(d, 272, 514, '轮次', 37, MINT, 'm')
+        _text(d, 722, 514, '累计 B ∶ A', 37, MINT, 'm')
         for j, group in enumerate(batch):
-            top = 583 + step * j
-            d.line((80, top, 998, top), EDGE, 2)
-            entries = rows[group['first'] - 1:group['last']]
-            flags = [s for s, key in [('校准', 'adjust'), ('缺录', 'gap_before')] if any(r[key] for r in entries)]
-            if any(r['winner'] == '?' for r in entries):
-                flags.append('待核')
-            values = [f"{group['k']:02}", _score(group['add']), _score(group['close']),
-                      ' · '.join(flags) or f'{len(entries)} 回合']
-            for i, text in enumerate(values):
-                color = [MINT, WHITE, A, GOLD if flags else MINT][i]
-                _text(d, cols[i], top + step // 2, text, 40 if i < 3 else 32, color, 'm',
-                      [128, 220, 220, 270][i])
-        start = bottom + (1880 - bottom) // 4
-        _text(d, 65, start, f'待核 {pending} 球    ·    重发 {lets} 球', 52, GOLD)
-        _text(d, 66, (start + 1776) // 2, f'缺录 {gaps} 处  ·  报分校准 {anchors} 次  ·  校准差额计入累计分',
-              38, WHITE, bold=False)
-        _text(d, 66, 1776, '待核与重发球不加分。终场比分以现场记录为准。', 36, MINT, bold=False)
+            top = 562 + step * j
+            y = top + step // 2
+            d.line((88, top, 992, top), EDGE, 2)
+            _text(d, 272, y, f"{group['k']:02}", 45, MINT, 'm', 180)
+            a, b = group['close']
+            _text(d, 676, y, b, 52, A, 'r', 180)
+            _text(d, 722, y, '∶', 46, A, 'm')
+            _text(d, 768, y, a, 52, A, 'l', 180)
+        title, detail = _highlight(batch, rows)
+        start = bottom + (1837 - bottom) // 4
+        _text(d, 65, start, title, 48, A)
+        _text(d, 66, (start + 1760) // 2, detail, 38, WHITE, bold=False)
+        _text(d, 66, 1764, footer, 33, MINT, bold=False)
         results.append(image)
     return results
 
@@ -230,15 +260,15 @@ def cover(plan, court):
     d = ImageDraw.Draw(image)
     _wing(d, A)
     _text(d, 138, 94, f"双打复盘   /   {len(plan['groups'])} 轮", 40, MINT, width=570)
-    _tag(d, 763, 95, 246, '全场 · 逐分', A, False)
-    _text(d, 62, 248, f"{plan['target']} 分轮转赛", 140, A)
+    _tag(d, 763, 95, 246, '逐分复盘', A, False)
+    _text(d, 62, 248, _title(plan), 140, A)
     _text(d, 70, 387, '换人继续计分，一分一笔', 60)
     for y in (465, 1090):
         d.line((0, y, W, y), A, 6)
     _text(d, 68, 1190, f"{len(plan['rows'])} 个回合", 56)
     _text(d, 1004, 1190, '录像累计', 40, MINT, 'r')
-    for i, team in enumerate('AB'):
+    for i, team in enumerate('BA'):
         x = 68 + i * 500
         _text(d, x, 1320, team + ' 队', 50, TEAM[team])
-        _text(d, x + 428, 1320, plan['rows'][-1]['after'][i], 102, TEAM[team], 'r', 274)
+        _text(d, x + 428, 1320, plan['rows'][-1]['after'][1 - i], 102, TEAM[team], 'r', 274)
     return image

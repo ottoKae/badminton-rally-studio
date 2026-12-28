@@ -24,7 +24,7 @@ The footage in the GIF and stills is blurred for privacy. The captions, scores a
 |:---:|:---:|:---:|
 | [![Current rally, highlights and chapter timeline](docs/rally.webp)](docs/rally.webp) | [![Preparation, contact and recovery shown step by step](docs/replay.webp)](docs/replay.webp) | [![Points, receiving zones and a practice suggestion](docs/summary.webp)](docs/summary.webp) |
 
-Each run exports one **9:16 portrait video at 1080 × 1920, 60 fps** by default. Built-in video and player labels are in Chinese.
+Each run exports one **9:16 portrait video at 1080 × 1920, 60 fps** by default. Built-in video and player labels are in Chinese. The features below show standard doubles. [Team rotation matches](#team-rotation-matches) use a dedicated scoreboard and recap.
 
 - **Find a rally.** The numbered grid highlights the current rally. Each page holds up to 40 rallies in 10 columns and 4 rows. Gold stars and start times mark up to four highlights.
 - **Jump to a serve.** Open `channels-review.html`. During the rally section, tap a number in the video to jump to the start of that rally. Use the star and chapter buttons below the video to skip to a highlight or section.
@@ -44,25 +44,28 @@ The cover uses a frame from a highlight. To change it, ask Codex to use a specif
 
 ## Team rotation matches
 
-Keep one running score as players rotate in and out. **Team A stays on the left and Team B on the right**, even when they switch ends. Each point adds a stroke to the Chinese tally character 正. Five strokes make one character. A team reaching 100 points fills 20 characters.
+The default is **first to 100 points**. Rotate players when either team first reaches the next milestone of **10, 20, 30** and so on. Both teams carry their scores forward. If the first round ends with Team B on 6 and Team A on 10, the next round starts at **6–10**. Team B can win 14 points in that round if it overtakes Team A and reaches 20 first.
 
-[![Team A reaches 40 on the left. The right panel compares round scores with the running total.](docs/rotation.webp)](docs/rotation.webp)
+**Team B stays on the left** (teal, initially at the far end). **Team A stays on the right** (lime, initially at the near end). When teams switch ends, only the court labels change. Each point adds one stroke to the tally character 正. Five strokes complete a character. A score of 100 fills 20 characters.
 
-The point from 39 to 40 completes Team A’s eighth tally. The table separates each lineup’s points from the running score. This illustration uses a previously blurred README still and fictional scores and captions.
+[![Rotation scoreboard with B on the left and A on the right, followed by a two-column recap of rounds and running scores in B–A order](docs/rotation.webp)](docs/rotation.webp)
+
+On the left, Team B completes its fourth 正 at 20–18. On the right, the second row shows the same score at the rotation. The court image comes from a README example with blurred faces. Scores and captions are fictional.
 
 ### Give Codex two recordings
 
 ```text
 $badminton-rally-review "D:\Badminton\part-1.mp4" "D:\Badminton\part-2.mp4"
-These clips cover one team rotation match to 100. Team A starts on the near side.
-Mark rounds by substitutions. Keep live sound and use only soft court ambience for slow motion.
+These clips cover one team rotation match. Mark rounds by actual substitutions.
 ```
 
-A single recording works too. Include the starting score or substitution rule if known. Codex checks shirts, shorts, knee supports and shoes across cuts. A change of ends, a court move or a recording break can occur within the same round.
+A single recording works too. Mention any different rules or a score already on the board when recording began. Codex checks shirts, shorts, knee supports and shoes across cuts. If the lineup stays the same, the round continues across changes of ends, court moves and recording breaks.
 
 - **Score a rally.** Codex reviews the last shot, landing and reactions. The next server can indicate the winner only within a continuous stretch of the same recording, lineup, round and court orientation. Unresolved rallies and lets earn no points. Gaps stay unscored.
-- **Reconcile a score call.** The scorecard records any difference between the announced and reconstructed totals. Adjustments change the running score without crediting an invented point to a rally. The recap lists round totals and unresolved calls.
-- **Review the match.** Select a round, rally, lineup photo or replay in the offline player. Slow motion hides the scoreboard. Try a different result for a disputed point since the latest correction without changing the video or CSV.
+- **Check score calls.** A reliable call can correct the running score. The scorecard records the difference separately. If the recording is continuous, a score called before the first serve after a substitution also sets the closing score for the previous round. After a gap, the call applies only from the restart. A mismatch at a substitution prompts a review. Codex never adds points just to reach a milestone.
+- **Listen to the court.** Each rally uses a fixed, modest volume reduction and a gentle low-frequency cut. Voices, footsteps and racket hits stay together in the original recording. If nearby chatter masks a hit, Codex lowers the whole rally a little more. Slow motion hides the scoreboard. Replays and the recap use only quiet ambience from the same recording.
+- **Read the recap.** The recap slides up to fill the screen. The table shows only the round and running score in B–A order. One page covers up to 10 rounds. Longer matches split the rounds as evenly as possible across pages. Each page lasts 10 seconds including the transition. The recap flags unconfirmed results.
+- **Review the detail.** Select a round, rally, lineup photo or replay in the offline player. The player and the CSV retain round scores, adjustments and disputed points. Try a different result for an unresolved point since the latest correction without changing the video or CSV.
 
 [Rotation workflow and annotation guide (Chinese)](skills/badminton-rally-review/references/rotation.md). Review substitutions and close calls against the footage. The reconstructed total can differ from the official result.
 
@@ -172,6 +175,6 @@ Use `check` to validate file digests and `verify` to check tracks and videos. `r
 
 ## Privacy and license
 
-Only public README examples use copies with blurred faces, including bystanders. Local videos, covers and the offline player retain clear faces. The player embeds lineup photos. Keep match footage, audio, photos, scorecards and personal analysis local and out of public commits. Back up recordings and the local files in `matches/`, `local/`, `work/` and `outputs/` separately. Check faces, shirts, audio and personal feedback before sharing an export.
+Only public README examples use copies with all faces blurred, including bystanders. Their scores, captions and statistics are fictional. Local videos, covers and the offline player retain clear faces. The player embeds lineup photos. Keep match footage, audio, photos, scorecards and personal analysis local and out of public commits. Back up recordings and the local files in `matches/`, `local/`, `work/` and `outputs/` separately. Check faces, shirts, audio and personal feedback before sharing an export.
 
 [MIT license](LICENSE) · [Third-party components and model sources](THIRD_PARTY.md) · [简体中文](README.md)
