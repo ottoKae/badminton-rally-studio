@@ -60,7 +60,7 @@ def framesets(paths,pts,rows):
 def stamp(t):
     v=math.floor(t*100+.00001);return f'{v//360000}:{v//6000%60:02d}:{v//100%60:02d}.{v%100:02d}'
 
-def trails(folder,rr,paths,ptspath):
+def trails(folder,rr,paths,ptspath,accept=None):
     pieces=framesets(paths,ptspath,rr)
     header="""[Script Info]
 ScriptType: v4.00+
@@ -89,6 +89,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             if p[0,0]>r['landing']+.055 or p[-1,0]<r['serve']-.035:continue
             z=p[(p[:,0]>=r['serve']-.06)&(p[:,0]<=r['landing']+.06)]
             if len(z)<3:continue
+            if accept is not None and not accept(r,z):continue
             groups+=1
             a,b=round(z[0,0]*60),round(z[-1,0]*60)
             real=set(np.rint(z[:,0]*60).astype(int))

@@ -10,7 +10,12 @@ def main():
     ap.add_argument('--wide', action='store_true')
     ap.add_argument('--software', action='store_true')
     ap.add_argument('--no-mobile', action='store_true', help='Skip the mobile export when only horizontal media is requested')
+    ap.add_argument('--rotation', action='store_true', help='Cumulative team rotation match')
+    ap.add_argument('--part', type=Path, action='append', default=[],
+                    help='Additional recording in reviewed order, repeat during rotation scan')
     a = ap.parse_args()
+    if a.part and a.action != 'scan':
+        ap.error('Supply --part only at scan. Later steps use the saved source order.')
     video = a.video.resolve(strict=True)
     if not video.is_file():
         ap.error('Expected a local video file')
@@ -37,6 +42,10 @@ def main():
     env = dict(os.environ, PYTHONUTF8='1', PYTHONDONTWRITEBYTECODE='1')
     env['PATH'] = os.pathsep.join([str(base/'Library'/'bin'),str(base),str(links),env.get('PATH','')])
     args = [python,'-B',Path(__file__).with_name('flow.py'),a.action,video,session,job,out]
+    if a.rotation or a.part:
+        args.append('--rotation')
+        for part in a.part:
+            args.extend(['--part',part.resolve(strict=True)])
     if a.wide: args.append('--wide')
     if a.software: args.append('--software')
     if a.no_mobile: args.append('--no-mobile')

@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; media-src 'self' file: blob:; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>多人轮转赛 · 逐分复盘</title>
+<style>
+:root{color-scheme:dark;--a:#def977;--b:#7ee7dd;--gold:#ffcd76;--muted:#afd1c5}
+*{box-sizing:border-box}
+body{margin:0;background:#061e1b;color:#f4faf6;font:16px/1.55 "Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1200px;display:grid;grid-template-columns:minmax(330px,39%) minmax(0,1fr);gap:36px;margin:auto;padding:24px}
+aside{position:sticky;align-self:start;top:16px}
+video{display:block;width:100%;max-height:calc(100dvh - 48px);aspect-ratio:9/16;background:#051714;border-radius:14px}
+section,aside{overflow-wrap:anywhere}
+h1,h2,p{margin:8px 0}
+h1{font-size:30px}h2,summary{font-size:18px;font-weight:700}
+h2,details{margin-top:20px}
+small,.muted{display:block;color:var(--muted);font-size:14px}
+.a,h1,a{color:var(--a)}.b{color:var(--b)}.gold{color:var(--gold)}
+.box{background:#0b2a26;border:1px solid #28524b;border-radius:16px;padding:16px;margin:15px 0}
+button,select{padding:8px 10px;border:1px solid #41675f;background:#0e312d;color:inherit;border-radius:10px;font:inherit}
+summary,button,select{cursor:pointer}
+button:hover,button:focus-visible,button.active{border-color:var(--a);color:#061e1b;background:var(--a)}
+.row,#rounds,#points,.kits{gap:7px;margin:10px 0}
+.row{display:flex;flex-wrap:wrap}
+#rounds,#points,.kits{display:grid;grid-template-columns:repeat(auto-fill,minmax(85px,1fr))}
+#rounds button,#points button{padding:7px 2px}
+#rounds span{display:block;font:14px/1.4 Consolas,monospace;opacity:.85}
+#points{grid-template-columns:repeat(auto-fill,minmax(57px,1fr))}
+.kits{grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr))}
+.kit{text-align:left;font-size:14px}
+.kit:hover,.kit:focus-visible{background:#16413b;color:white}
+.kit img{width:100%;display:block;border-radius:6px;margin:7px 0}
+table{border-collapse:collapse;width:100%;text-align:center;font-size:14px}
+th,td{padding:6px 1px;border-bottom:1px solid #28524b}th{color:var(--muted)}
+td button{padding:4px 10px}
+input{max-width:100%}
+@media(max-width:780px){
+ main{display:block;padding:0 14px 38px}
+ aside{top:0;background:#061e1b;z-index:1;padding:6px 0}
+ video{height:49dvh;max-height:580px;width:auto;max-width:100%;margin:auto}
+ body{font-size:15px}h1{font-size:25px}.box{padding:11px}
+ small,.muted,table{font-size:13px}
+ #rounds{grid-template-columns:repeat(auto-fill,minmax(70px,1fr))}
+}
+</style>
+<main>
+<aside>
+  <video id="movie" controls playsinline preload="metadata" src="trail-channels.mp4"></video>
+  <label id="fallback" hidden>请在本机选择同目录的 trail-channels.mp4<input type="file" accept="video/mp4"></label>
+</aside>
+<section>
+  <small id="overview"></small>
+  <h1>多人轮转赛</h1>
+  <b class="a">左 · A 队</b>　<b class="b">右 · B 队</b>　换人后累计计分
+  <div id="live" class="box"></div>
+  <h2>按轮次跳转</h2>
+  <div id="rounds"></div>
+  <div class="row" id="stars"></div>
+  <div class="row" id="chapters"></div>
+  <h2 id="which"></h2>
+  <div id="points"></div>
+  <small>点击编号从发球前播放。★ 标记精彩球，? 表示待核，↺ 表示重发。</small>
+  <details id="clothes">
+    <summary>按球衣核对顺序</summary>
+    <p class="muted">点击阵容图回到对应回合。结合上下装、鞋色和护具，检查换人、换边和续拍。</p>
+    <div class="kits" id="gallery"></div>
+  </details>
+  <details open>
+    <summary>每轮得分与累计分</summary>
+    <p class="muted" id="rules"></p>
+    <table>
+      <thead><tr><th>轮次</th><th>回合</th><th>本轮 A∶B</th><th>累计 A∶B</th><th>领先</th></tr></thead>
+      <tbody id="totals"></tbody>
+    </table>
+    <p class="muted">本轮得分只计记录中已判的球。累计分含现场报分校准。待核和重发不加分。</p>
+  </details>
+  <div class="box">
+    <b id="estimate"></b>
+    <div class="row" id="doubts"></div>
+    <div id="simulation" hidden>
+      <label>试算回合 <select id="pending"></select></label>
+      <label>归属 <select id="award"><option value="?">不计分</option><option value="A">A 队</option><option value="B">B 队</option></select></label>
+      <p class="a" id="sim"></p>
+      <small>只试算最近一次校准后的单个待核回合。假设其他待核球和缺录期间均未得分。试算不改视频和逐分表。</small>
+    </div>
+  </div>
+  <div class="row"><a href="scorecard.csv" download>保存逐分表 CSV</a> · <a href="cover.jpg">查看封面</a></div>
+</section>
+</main>
+<script>
+const data=__DATA__;
+const {rows, groups, replays=[], gallery=[]}=data;
+const q=id=>document.getElementById(id), v=q('movie');
+const byId=new Map(rows.map(r=>[r.id,r]));
+const score=pair=>pair.join('∶');
+const stamp=sec=>Math.floor(sec/60)+':'+String(Math.floor(sec%60)).padStart(2,'0');
+const time=frame=>stamp(frame/60);
+function add(parent,tag,text,cls=''){
+  const el=document.createElement(tag);
+  el.textContent=text;
+  el.className=cls;
+  parent.append(el);
+  return el;
+}
+function jump(frame){
+  v.currentTime=frame/60;
+  v.play().catch(()=>{});
+  sync();
+}
+function button(parent,label,frame,cls=''){
+  const b=add(parent,'button',label,cls);
+  b.dataset.frame=frame;
+  b.onclick=()=>jump(frame);
+  return b;
+}
+function sides(el,r){
+  add(el,'div','A 队 · '+(r.near==='A'?'近场':'远场')+'　'+(r.lineup_a||'阵容未标注'),'a');
+  add(el,'div','B 队 · '+(r.near==='B'?'近场':'远场')+'　'+(r.lineup_b||'阵容未标注'),'b');
+}
+for(const warning of data.warnings || []) add(q('rules').parentElement,'p',warning,'gold');
+q('overview').textContent='目标 '+data.target+' 分　/　'+groups.length+' 轮　/　'+rows.length+' 个回合';
+q('rules').textContent='开场 '+score(data.opening)+'。每笔 1 分，写满一个「正」字为 5 分。'+
+  (data.step?'换人参考间隔为 '+data.step+' 分。':'')+'轮次按实际换人记录划分。';
+for(const g of groups){
+  const b=button(q('rounds'),'第 '+g.k+' 轮',g.offset);
+  add(b,'span',time(g.offset));
+  const tr=q('totals').insertRow();
+  button(tr.insertCell(),g.k,g.offset);
+  const diff=g.close[0]-g.close[1];
+  for(const value of [g.first+'–'+g.last,score(g.add),score(g.close),diff===0?'平':(diff>0?'A +':'B +')+Math.abs(diff)])
+    tr.insertCell().textContent=value;
+}
+for(const r of rows){
+  if(r.star) button(q('stars'),'★ '+r.id+' · '+time(r.offset),r.offset,'gold');
+  const flags=[];
+  if(r.gap_before) flags.push('前有缺录');
+  if(r.adjust) flags.push('校准至 '+score(r.before));
+  if(r.winner==='?') flags.push('待核');
+  if(r.winner==='LET') flags.push('重发');
+  if(flags.length) button(q('doubts'),'第 '+r.id+' 回合 · '+flags.join(' · '),r.offset);
+}
+for(const r of replays) button(q('chapters'),'慢放 '+r.id+' · '+time(r.offset),r.offset);
+button(q('chapters'),'本场小结 · '+time(data.end),data.end);
+for(const item of gallery){
+  const r=byId.get(item.id);
+  if(!r || !item.image?.startsWith('data:image/')) continue;
+  const b=button(q('gallery'),'第 '+r.round+' 轮 · 第 '+r.id+' 回合　'+time(r.offset)+' ▶',r.offset,'kit');
+  const img=add(b,'img','');
+  img.alt='第 '+r.id+' 回合双方阵容';
+  img.loading='lazy';
+  img.src=item.image;
+  sides(b,r);
+}
+q('clothes').hidden=!q('gallery').childElementCount;
+const finalScore=rows.at(-1).after;
+const uncertain=!!data.warnings?.length || rows.some(r=>r.gap_before||r.winner==='?') || Math.max(...finalScore)<data.target;
+q('estimate').textContent='按记录累计　'+score(finalScore)+(uncertain?'　·　终场待核':'　·　以现场记录为准');
+q('estimate').className=uncertain?'gold':'a';
+const lastAnchor=Math.max(0,rows.findLastIndex(r=>r.adjust));
+for(const r of rows.slice(lastAnchor)){
+  if(r.winner==='?') add(q('pending'),'option','第 '+r.id+' 回合').value=r.id;
+}
+if(q('pending').length){
+  q('simulation').hidden=false;
+  function simulate(){
+    const trial=finalScore.slice(), team=q('award').value;
+    if(team!=='?') trial[team==='A'?0:1]++;
+    q('sim').textContent='第 '+q('pending').value+' 回合试算　'+score(trial);
+  }
+  q('pending').onchange=q('award').onchange=simulate;
+  simulate();
+}
+let last='', round;
+function sync(){
+  const frame=Math.round(v.currentTime*60);
+  const summary=frame>=data.end;
+  const replay=frame>=data.main&&!summary ? replays.findLast(c=>c.offset<=frame) : null;
+  const r=replay?byId.get(replay.id):rows.findLast(c=>c.offset<=frame)||rows[0];
+  const done=frame>=r.offset+Math.min(r.en-1,Math.round(r.end*60))-r.st;
+  const key=[summary,replay?.offset,r.id,done].join('/');
+  if(last===key) return;
+  last=key;
+  const el=q('live'), main=frame<data.main;
+  el.replaceChildren();
+  if(summary){
+    add(el,'b','本场小结 · '+q('estimate').textContent,'gold');
+  }else if(replay){
+    add(el,'b','精彩回放 · 第 '+r.id+' 回合 · 不计分','gold');
+    add(el,'div',r.note);
+    button(el,'回到正片 '+time(r.offset),r.offset);
+  }else{
+    const result={'A':'A 队得分','B':'B 队得分','?':'待核','LET':'重发'}[r.winner];
+    const serve=r.server==='?'?'发球方待核':r.server+' 队发球';
+    add(el,'b','第 '+r.id+' 回合　'+(done?result:serve)+'　'+score(done?r.after:r.before),'a');
+    if(r.note) add(el,'p',r.note);
+    sides(el,r);
+    add(el,'small','原片 '+r.source+' · '+stamp(r.start)+'　'+r.method+
+      (r.adjust?' · 球前报分校准至 '+score(r.before):'')+(r.gap_before?' · 此前有缺录':''));
+  }
+  if(round!==r.round){
+    round=r.round;
+    q('points').replaceChildren();
+    for(const z of rows.filter(z=>z.round===round)){
+      const label=(z.star?'★':'')+z.id+(z.winner==='?'?'?':z.winner==='LET'?'↺':'');
+      const b=button(q('points'),label,z.offset,z.winner==='A'?'a':z.winner==='B'?'b':'gold');
+      b.title=z.note;
+      b.dataset.id=z.id;
+    }
+  }
+  q('which').textContent=main?'第 '+round+' 轮 · 逐球播放':'回到第 '+round+' 轮正片';
+  [...q('rounds').children].forEach((b,i)=>b.classList.toggle('active',main&&groups[i].k===round));
+  for(const b of q('points').children) b.classList.toggle('active',main&&+b.dataset.id===r.id);
+  for(const b of q('chapters').children) b.classList.toggle('active',+b.dataset.frame===(summary?data.end:replay?.offset));
+}
+v.addEventListener('timeupdate',sync);
+v.addEventListener('seeked',sync);
+v.onerror=()=>q('fallback').hidden=false;
+q('fallback').querySelector('input').onchange=e=>{
+  if(e.target.files.length){
+    v.src=URL.createObjectURL(e.target.files[0]);
+    q('fallback').hidden=true;
+  }
+};
+if(v.error) v.onerror();
+sync();
+</script>
+</html>

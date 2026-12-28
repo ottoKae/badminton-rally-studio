@@ -22,8 +22,15 @@ def main():
     ap.add_argument('--software',action='store_true',help='CPU decoding, tracking and encoding')
     ap.add_argument('--no-mobile',action='store_true',help='Skip the portrait export')
     ap.add_argument('--wide',action='store_true',help='Use full-frame and a centered crop for another camera angle')
+    ap.add_argument('--rotation',action='store_true')
+    ap.add_argument('--part',type=Path,action='append',default=[])
     a=ap.parse_args()
     src,job,session,out=(p.resolve() for p in (a.source,a.job,a.session,a.out))
+    if a.rotation or a.part or (job/'recordings.json').exists():
+        if a.no_mobile:
+            ap.error('Rotation matches use the Channels scoreboard. Remove --no-mobile.')
+        from rotation.pipeline import run
+        return run(a,src,session,job,out,profile,call)
     profile(src)
     session.mkdir(exist_ok=True,parents=True);job.mkdir(parents=True,exist_ok=True)
     if a.action=='scan':

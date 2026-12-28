@@ -1,8 +1,8 @@
 # Badminton Rally Studio
 
-[简体中文](README.md) · **English**　｜　[Portrait video preview](#portrait-video-preview) · [Install](#install) · [Review a match](#review-a-match) · [Exports](#exports)
+[简体中文](README.md) · **English**　｜　[Portrait video preview](#portrait-video-preview) · [Team rotation matches](#team-rotation-matches) · [Install](#install) · [Review a match](#review-a-match) · [Exports](#exports)
 
-Give Codex a fixed-camera badminton recording. It cuts the waits between points, keeps each rally from the serve to the end of play, and creates a shuttle trail, rally notes and slow-motion replays.
+Give Codex a fixed-camera badminton recording. It cuts the waits between points, keeps each rally from the serve to the end of play, and creates a shuttle trail, rally notes and slow-motion replays. Team rotation mode links recordings, keeps a running tally and reports points by lineup.
 
 | Clean cut · Watch the players | Shuttle trail · Follow the shot |
 |:---:|:---:|
@@ -29,7 +29,7 @@ Each run exports one **9:16 portrait video at 1080 × 1920, 60 fps** by default.
 - **Find a rally.** The numbered grid highlights the current rally. Each page holds up to 40 rallies in 10 columns and 4 rows. Gold stars and start times mark up to four highlights.
 - **Jump to a serve.** Open `channels-review.html`. During the rally section, tap a number in the video to jump to the start of that rally. Use the star and chapter buttons below the video to skip to a highlight or section.
 - **Follow the timeline.** The bar along the bottom shows the actual duration of each section, from rallies through analysis, replays and recap. Drag it in the offline player to seek. In the MP4 alone, the numbers, stars and timeline are visual guides.
-- **Study a stroke.** One or two rallies play at half speed. The impact sounds retain their original speed over quieter court ambience.
+- **Study a stroke.** One or two rallies play at half speed. Normal play keeps the original audio. Replays use only soft court ambience.
 - **Plan the next session.** The court freezes as the recap slides up to fill the screen. It shows receiving zones, uncertain calls and a practice suggestion.
 
 ### WeChat Channels
@@ -41,6 +41,30 @@ Upload `trail-channels.mp4` and select `cover.jpg` for your profile and sharing 
 </p>
 
 The cover uses a frame from a highlight. To change it, ask Codex to use a specific moment, such as contact in rally 5. The video duration and rally numbers stay the same.
+
+## Team rotation matches
+
+Keep one running score as players rotate in and out. **Team A stays on the left and Team B on the right**, even when they switch ends. Each point adds a stroke to the Chinese tally character 正. Five strokes make one character. A team reaching 100 points fills 20 characters.
+
+[![Team A reaches 40 on the left. The right panel compares round scores with the running total.](docs/rotation.webp)](docs/rotation.webp)
+
+The point from 39 to 40 completes Team A’s eighth tally. The table separates each lineup’s points from the running score. This illustration uses a previously blurred README still and fictional scores and captions.
+
+### Give Codex two recordings
+
+```text
+$badminton-rally-review "D:\Badminton\part-1.mp4" "D:\Badminton\part-2.mp4"
+These clips cover one team rotation match to 100. Team A starts on the near side.
+Mark rounds by substitutions. Keep live sound and use only soft court ambience for slow motion.
+```
+
+A single recording works too. Include the starting score or substitution rule if known. Codex checks shirts, shorts, knee supports and shoes across cuts. A change of ends, a court move or a recording break can occur within the same round.
+
+- **Score a rally.** Codex reviews the last shot, landing and reactions. The next server can indicate the winner only within a continuous stretch of the same recording, lineup, round and court orientation. Unresolved rallies and lets earn no points. Gaps stay unscored.
+- **Reconcile a score call.** The scorecard records any difference between the announced and reconstructed totals. Adjustments change the running score without crediting an invented point to a rally. The recap lists round totals and unresolved calls.
+- **Review the match.** Select a round, rally, lineup photo or replay in the offline player. Slow motion hides the scoreboard. Try a different result for a disputed point since the latest correction without changing the video or CSV.
+
+[Rotation workflow and annotation guide (Chinese)](skills/badminton-rally-review/references/rotation.md). Review substitutions and close calls against the footage. The reconstructed total can differ from the official result.
 
 ## Install
 
@@ -108,7 +132,7 @@ For individual feedback, add “I start on the left of the near court in blue. S
 
 ## Exports
 
-Each run creates `outputs/<video-name>-<run-id>/` in the current workspace. Keep the two HTML pages and three videos in the same folder for offline playback.
+Each run creates `outputs/<video-name>-<run-id>/` in the current workspace. In standard mode, keep both HTML pages and all three videos together. **Team rotation mode** exports four files. Keep the portrait video, cover, offline player and scorecard together.
 
 | File | Use |
 |---|---|
@@ -116,6 +140,7 @@ Each run creates `outputs/<video-name>-<run-id>/` in the current workspace. Keep
 | `cover.jpg` | 3:4 WeChat Channels cover, 1080 × 1440. |
 | `clean.mp4` · `trail.mp4` | Compare the clean landscape cut with the shuttle trail. |
 | `review.html` | Read rally notes, switch landscape videos, slow down or replay a point. |
+| `scorecard.csv` | Rotation results by rally, with source clip numbers, timestamps, evidence, round and running scores, and corrections. |
 | `shots.csv` | Inspect individual shots when the review includes shot records. |
 
 <details>
@@ -147,6 +172,6 @@ Use `check` to validate file digests and `verify` to check tracks and videos. `r
 
 ## Privacy and license
 
-The public repository contains source code, templates and the redacted examples on this page. Back up recordings and the local files in `matches/`, `local/`, `work/` and `outputs/` separately. Check faces, shirts, audio and personal feedback before sharing an export.
+Only public README examples use copies with blurred faces, including bystanders. Local videos, covers and the offline player retain clear faces. The player embeds lineup photos. Keep match footage, audio, photos, scorecards and personal analysis local and out of public commits. Back up recordings and the local files in `matches/`, `local/`, `work/` and `outputs/` separately. Check faces, shirts, audio and personal feedback before sharing an export.
 
 [MIT license](LICENSE) · [Third-party components and model sources](THIRD_PARTY.md) · [简体中文](README.md)

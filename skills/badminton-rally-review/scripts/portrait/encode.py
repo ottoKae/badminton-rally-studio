@@ -13,19 +13,6 @@ from .plan import closing_frames
 FF = ['ffmpeg', '-nostdin', '-hide_banner', '-y']
 
 
-def _gain(source, directory):
-    # Measure the match once, not every point. Keep natural differences between shots.
-    probe = sp.run(FF + ['-nostats', '-i', str(source), '-map', '0:a:0', '-af',
-                         'ebur128=peak=true:framelog=verbose', '-f', 'null', '-'],
-                   cwd=directory, check=True, stderr=sp.PIPE)
-    log = probe.stderr.decode('utf8', 'replace')
-    (directory / 'levels.log').write_text(log, encoding='utf8')
-    values = re.findall(r'\bI:\s*([-\d.]+)\s*LUFS', log)
-    if not values or float(values[-1]) <= -60:
-        return 0
-    return round(min(10, -15.5 - float(values[-1])), 2)
-
-
 def _bars(directory, plan):
     # Send only the local rally bar and the four section strips at full rate.
     h = 8 + layout.TRACK_H
@@ -126,7 +113,6 @@ def encode(source: Path, movie: Path, plan: dict, directory: Path, software: boo
     clips, total = plan['clips'], plan['total']
     if sum(c['length'] * c['speed'] for c in clips) != total:
         raise ValueError('Clip lengths do not match the planned duration')
-    gain = _gain(source, directory)
     replay = make_replay_audio(source,plan,directory)
     sound_input = {key:len(clips)+3+offset for offset,key in enumerate(replay)}
     _bars(directory, plan)
@@ -186,7 +172,7 @@ def encode(source: Path, movie: Path, plan: dict, directory: Path, software: boo
     graph += [
         ''.join(f'[v{i}][a{i}]' for i in range(idx)) + f'concat=n={idx}:v=1:a=1[raw][pcm]',
         f'[raw]settb=1/60,setpts=N,trim=end_frame={freeze+1},tpad=stop={total-freeze-1}:stop_mode=clone[game]',
-        f'[pcm]asetpts=N/SR/TB,volume={gain}dB,alimiter=limit=0.667:level=0:attack=4:release=70:latency=1[audio]',
+        '[pcm]asetpts=N/SR/TB[audio]',
         f'[{idx}:v]settb=1/60,setpts=N,setsar=1,split[local][nav]',
         '[local]crop=1080:8:0:0[bar]',
         f'[nav]crop=1080:{h}:0:8[progress]',
