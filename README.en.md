@@ -71,6 +71,22 @@ A single recording works too. Mention any different rules or a score already on 
 
 [Rotation workflow and annotation guide (Chinese)](skills/badminton-rally-review/references/rotation.md). Review substitutions and close calls against the footage. The reconstructed total can differ from the official result.
 
+## Personal movement review
+
+Once you identify yourself in the current recording, Codex checks your clothing and shot times against the original footage. It can add a private movement review alongside the main edit or reuse an existing session for a movement-only review.
+
+> I am the player in blue on the near court at the start. Compare my returns of serve and recovery steps. Give me up to three drills.
+
+- **Watch the movement.** Half-speed playback pauses near contact. Separate colors show the arms and legs. Comparable shots play in a synchronized vertical split screen.
+- **Check the outcome.** The offline report shows five frames per selected shot. For reviewed comparisons, it also shows the full court when the opponent responds. The interval between contacts does not measure recovery time.
+- **Plan the next session.** Each drill includes match evidence and a way to check progress. The first session sets a baseline. Confirm the same athlete before combining records.
+
+Codex reviews player positions and exclusions. The tracker skips unreliable frames. A distant single camera rarely supports conclusions about wrist force, forearm rotation, toe angle or true hip rotation. Rotation matches keep their team scores.
+
+After the standard installation below, ask Codex to follow the [movement guide](skills/badminton-rally-review/references/motion.md) to create a separate Python 3.12 environment in the project, install the [movement dependencies](skills/badminton-rally-review/scripts/motion/requirements.txt) and verify the downloaded MediaPipe model. This optional environment keeps the main editor's NumPy version unchanged. Pose estimation runs locally.
+
+Open `index.html` in the private movement folder. Keep `motion.mp4`, `shots-motion.csv`, `训练计划.md` (training plan) and `history.csv` alongside it. Reports and video labels are in Chinese. Keep all personal outputs local.
+
 ## Install
 
 This [Codex Skill](https://developers.openai.com/codex/skills/) gives Codex instructions and local tools to review, annotate and edit a match. Install it once to use `$badminton-rally-review` across workspaces.

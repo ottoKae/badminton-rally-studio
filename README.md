@@ -71,6 +71,22 @@ $badminton-rally-review "D:\Badminton\part-1.mp4" "D:\Badminton\part-2.mp4"
 
 [查看轮转赛标注和命令](skills/badminton-rally-review/references/rotation.md) · 换人和裁判判罚需要结合画面复核。计分牌显示录像记录，终场结果以现场确认为准。
 
+## 个人动作复盘
+
+确认本场球员后，Codex 可以从原片逐拍核对衣着与动作，在视频号正片之外制作一份私人复盘。也可以只做动作分析，复用这场比赛已有的逐拍表。
+
+> 分析这场羽毛球比赛。开场近场穿蓝衣的是我。请比较我的接发和收步，给出三项以内的练习。
+
+- **先看动作**　用半速慢放和定格看准备、触拍与回位。肩臂和髋腿使用两种颜色。同类动作按触拍时刻上下同步对照。
+- **再看结果**　离线报告含每拍五帧连拍。若已逐拍核对对手回击，对照区还显示对手触拍时的全场画面。两次触拍之间的时间不能直接当作回位用时。
+- **安排训练**　报告说明本场依据、具体练法和下次如何复测。首次保留基线。确认是同一位球员后，才可合并往期记录。
+
+这个流程需要 Codex 审片并标注本人位置。遮挡时会跳过不可靠的片段。远场单机位通常无法可靠判断手腕发力、前臂旋转、脚尖角度和真实转髋角度。多人轮转赛仍以队伍为单位计分。
+
+完成下方常规安装后，首次使用时让 Codex 按[动作复盘说明](skills/badminton-rally-review/references/motion.md)在项目根目录创建独立的 Python 3.12 环境，安装[动作依赖](skills/badminton-rally-review/scripts/motion/requirements.txt)，下载并校验 MediaPipe 模型。常规剪辑可跳过这一步。姿态识别在本机运行。
+
+打开个人交付目录的 `index.html`。把 `motion.mp4`、`shots-motion.csv`、`训练计划.md` 和 `history.csv` 留在同一目录。所有个人输出只保存在本机。
+
 ## 安装
 
 这是一个 [Codex Skill](https://developers.openai.com/codex/skills/)。它给 Codex 提供看球、标注和剪辑的步骤及本地工具。安装一次后，在不同工作区都能调用 `$badminton-rally-review`。

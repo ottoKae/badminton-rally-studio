@@ -254,6 +254,7 @@ __pycache__/
 *.pth
 *.pt
 *.onnx
+*.task
 *.zip
 *.mp4
 *.MP4
