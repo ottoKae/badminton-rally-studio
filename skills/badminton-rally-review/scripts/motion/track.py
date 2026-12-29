@@ -8,7 +8,7 @@ import numpy as np
 from mediapipe.tasks.python import vision
 from frames import label, load, sample, save, sha, write
 
-MODEL_SHA='5134a3aad27a58b93da0088d431f366da362b44e3ccfbe3462b3827a839011b1'
+from candidates import MODEL_SHA, shirt
 BONES=[(11,12),(11,13),(13,15),(12,14),(14,16),(11,23),(12,24),(23,24),
        (23,25),(25,27),(24,26),(26,28),(27,29),(28,30),(29,31),(30,32)]
 CORE={11,12,23,24}
@@ -89,10 +89,20 @@ def track_one(video, meta, detector, shot, track):
         raw.append(infer(detector,im,window(track,tm-t),height,origin) if visible else {})
     samples=[]
     tiles=[]
+    jumps=[]
+    previous=None
     for k,(tm,im) in enumerate(frames):
         pose=stable(raw,k,height)
         cx,cy=window(track,tm-t)
         box=[round(cx-height*.45),round(cy-height*.55),round(cx+height*.45),round(cy+height*.60)]
+        if pose:
+            mid=np.mean([pose[str(j)][:2] for j in CORE],axis=0)-origin
+            colour=shirt(im,mid,.27*height)
+            if previous is not None:
+                then,xy,bgr=previous
+                if tm-then > .17 or np.linalg.norm(xy-mid) > .16*height or np.linalg.norm(colour-bgr) > 145:
+                    jumps.append(tm)
+            previous=tm,mid,colour
         samples.append(dict(t=tm,box=box,pose=pose))
         if k%5==0:
             crop=cv2.getRectSubPix(im,(height,round(height*1.4)),tuple((np.array([cx,cy])-origin).tolist()))
@@ -104,12 +114,14 @@ def track_one(video, meta, detector, shot, track):
                 if str(a) in pose and str(b) in pose:
                     cv2.line(tile,loc(a),loc(b),(30,255,239),2,cv2.LINE_AA)
             label(tile,f"#{shot['n']} {tm:.2f}",(3,15))
+            if jumps and tm-jumps[-1] < .17:
+                label(tile,'CHECK',(6,185),(90,160,255))
             if not pose:
                 label(tile,'--',(6,200))
             tiles.append(tile)
     if len(tiles)<13:
         tiles.extend([np.zeros_like(tiles[0])]*(13-len(tiles)))
-    return {**shot, 't':t, 'frames':samples, 'detected':sum(bool(x['pose']) for x in samples)},np.hstack(tiles)
+    return {**shot, 't':t, 'identity_checks':jumps, 'frames':samples, 'detected':sum(bool(x['pose']) for x in samples)},np.hstack(tiles)
 
 
 def run(video,work,plan,model):
@@ -133,7 +145,7 @@ def run(video,work,plan,model):
             rec,row=track_one(video,idx['meta'],detector,shot,track)
             clips.append(rec)
             rows.append(row)
-            print(shot['n'],rec['detected'],end=' | ',flush=True)
+            print(shot['n'],rec['detected'], 'check' if rec['identity_checks'] else '', end=' | ',flush=True)
     for i in range(0,len(rows),5):
         write(work/f'audit-{i//5+1:02}.jpg',np.vstack(rows[i:i+5]))
     save(work/'tracks.json',dict(source=idx['source'],index=sha(work/'index.json'),plan=sha(plan),

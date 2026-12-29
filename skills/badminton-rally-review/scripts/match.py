@@ -13,11 +13,12 @@ def main():
     ap.add_argument('--rotation', action='store_true', help='Cumulative team rotation match')
     ap.add_argument('--part', type=Path, action='append', default=[],
                     help='Additional recording in reviewed order, repeat during rotation scan')
+    ap.add_argument('--storage', choices=('standard','compact','full'), help='Default: standard. Retain the original in every mode.')
     a = ap.parse_args()
     if a.part and a.action != 'scan':
         ap.error('Supply --part only at scan. Later steps use the saved source order.')
-    video = a.video.resolve(strict=True)
-    if not video.is_file():
+    video = a.video.resolve(strict=a.action!='verify')
+    if a.action!='verify' and not video.is_file():
         ap.error('Expected a local video file')
     if a.action == 'scan':
         if a.run: ap.error('Scan creates a new run')
@@ -41,7 +42,12 @@ def main():
     links = Path(os.environ.get('LOCALAPPDATA', Path.home()))/'Microsoft'/'WinGet'/'Links'
     env = dict(os.environ, PYTHONUTF8='1', PYTHONDONTWRITEBYTECODE='1')
     env['PATH'] = os.pathsep.join([str(base/'Library'/'bin'),str(base),str(links),env.get('PATH','')])
+    temp = job/'tmp'
+    temp.mkdir(exist_ok=True)
+    env.update(TMP=str(temp),TEMP=str(temp),TMPDIR=str(temp),MPLCONFIGDIR=str(temp/'mpl'))
     args = [python,'-B',Path(__file__).with_name('flow.py'),a.action,video,session,job,out]
+    if a.storage:
+        args.extend(['--storage', a.storage])
     if a.rotation or a.part:
         args.append('--rotation')
         for part in a.part:

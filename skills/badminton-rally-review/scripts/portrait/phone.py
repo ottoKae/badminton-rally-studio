@@ -208,23 +208,51 @@ class Artwork:
         t(RIGHT,959,f"{data['count']} 个回合",40,INK,True,'r',330)
         t(LEFT,1044,data['identity'],36,GREEN)
         self.line(1100,PALE)
-        names = ('B 队','A 队','未判') if data['neutral'] else ('得分','失分','未判')
-        for j,(key,name) in enumerate(zip(('B','A','?'),names)):
-            x = LEFT+264*j
-            t(x+74,1180,score.get(key,0),86,INK if j==0 else GREEN,True,'m',141)
-            t(x+158,1193,name,37,GREEN,True,width=105)
-        note = '部分回合根据下一分发球方推定胜负。' if data['inferred'] else '只统计有依据的胜负，存疑回合单列。'
-        if score.get('LET'):
-            note = f"重发 {score['LET']} 次，未计入得失分。"
-        doubt = data['uncertain']
-        detail = '按开局位置区分两队，换边后沿用原代号。' if data['neutral'] else '得失分按队伍统计，不能直接归因于个人。'
-        if 0 < len(doubt) <= 4:
-            detail = '第 '+'、'.join(map(str,doubt))+' 分未判。'
+        if data.get('score_off'):
+            for j,(num,name) in enumerate(zip(data['observations'],['球种','选拍','慢放'])):
+                x = LEFT+264*j
+                t(x+74,1180,num,86,INK if j==0 else GREEN,True,'m',141)
+                t(x+158,1193,name,37,GREEN,True,width=105)
+            note,detail = data['study_notes']
+        else:
+            names = ('B 队','A 队','未判') if data['neutral'] else ('得分','失分','未判')
+            for j,(key,name) in enumerate(zip(('B','A','?'),names)):
+                x = LEFT+264*j
+                t(x+74,1180,score.get(key,0),86,INK if j==0 else GREEN,True,'m',141)
+                t(x+158,1193,name,37,GREEN,True,width=105)
+            note = '部分回合根据下一分发球方推定胜负。' if data['inferred'] else '只统计有依据的胜负，存疑回合单列。'
+            if score.get('LET'):
+                note = f"重发 {score['LET']} 次，未计入得失分。"
+            doubt = data['uncertain']
+            detail = '按开局位置区分两队，换边后沿用原代号。' if data['neutral'] else '得失分按队伍统计，不能直接归因于个人。'
+            if 0 < len(doubt) <= 4:
+                detail = '第 '+'、'.join(map(str,doubt))+' 分未判。'
         t(LEFT,1274,note,36,GREEN)
         t(LEFT,1330,detail,36,GREEN)
         self.line(1380,PALE)
         zones = data['zones']
         total = sum(zones.values())
+        if total and data.get('receiver_map'):
+            maps = [('A 队接球区' if data['neutral'] else '对手接球区',data['receiver_map'])]
+            if sum(data.get('origin_map') or []):
+                maps.insert(0,('B 队击球区' if data['neutral'] else '本人击球区',data['origin_map']))
+            for j,(title,values) in enumerate(maps):
+                x = LEFT+j*408
+                t(x,1430,title,35,INK,True,width=226)
+                t(x+381,1430,f'{sum(values)} 拍',32,GREEN,True,'r',137)
+                for k,num in enumerate(values):
+                    row,col = divmod(k,3)
+                    xx,yy=x+128*col,1468+57*row
+                    bg = INK if num==max(values) else '#89bea5' if num else '#d9e8da'
+                    self.draw.rectangle(coords(xx,yy,xx+123,yy+52),bg)
+                    t(xx+62,yy+26,num,35,PAPER if bg==INK else GREEN,True,'m',113)
+            if len(maps)==1:
+                for k,label in enumerate(('左侧','中路','右侧')):
+                    y = 1494+57*k
+                    t(LEFT+454,y,label,36,GREEN,True)
+                    t(RIGHT-15,y,f'{zones[label[0]]} 拍',36,INK,True,'r',179)
+            t(LEFT,self.bottom-40,'上排为网前，下排为后场。左右按画面方向。',32,'#325d51')
+            return
         t(LEFT,1433,'B 队击球后，A 队在哪里接球？' if data['neutral'] else '你击球后，对手在哪里接球？',42,INK,True,width=630)
         if not total:
             self.block(1548,'没有足够的击球与接球画面可供核对。\n本场不推断接球区分布。',38,61,color=GREEN)

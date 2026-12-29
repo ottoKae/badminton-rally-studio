@@ -174,6 +174,9 @@ def verify(source: Path, movie: Path, plan: dict, directory: Path):
     try:
         report['ffmpeg'] = sp.check_output(['ffmpeg', '-version']).decode().splitlines()[0]
         _check(source, movie, plan, directory, report)
+        from hashlib import file_digest
+        with Path(movie).open('rb') as stream:
+            report['sha256'] = file_digest(stream, 'sha256').hexdigest()
         report['status'] = 'PASS'
     except Exception as exc:
         report['error'] = repr(exc)

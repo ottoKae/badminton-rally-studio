@@ -70,16 +70,28 @@ def write(path, im):
     path.write_bytes(cv2.imencode('.jpg',im,[cv2.IMWRITE_JPEG_QUALITY,93])[1].tobytes())
 
 
-def index(video, session, work, region):
+def index(video, session, work, region, model=None):
+    if not model:
+        return make_index(video, session, work, region)
+    from candidates import model_context
+    with model_context(model) as detector:
+        make_index(video, session, work, region, detector)
+
+
+def make_index(video, session, work, region, detector=None):
     meta, shots = sources(video, session)
     work.mkdir(exist_ok=True, parents=True)
     x,y,w,h = region or [0,0,meta['width'],meta['height']]
     scale = min(1.,450/w)
     tiles = []
+    candidates = {}
     for shot in shots:
         frames = sample(video,meta,shot['t'],[x,y,w,h],fps=5,half=.8)
         row = []
-        for tm,frame in frames[::2]:
+        if detector:
+            from candidates import suggest
+            candidates[shot['n']] = suggest(detector,frames[::2],(x,y),shot['t'])
+        for j,(tm,frame) in enumerate(frames[::2]):
             tile = cv2.resize(frame,None,fx=scale,fy=scale,interpolation=cv2.INTER_AREA)
             label(tile, f"#{shot['n']:02}  R{shot['id']:02}   {tm:.2f}s",(5,16))
             for xx in range(x,x+w):
@@ -90,6 +102,13 @@ def index(video, session, work, region):
             for yy in range(y,y+h):
                 if not yy%100:
                     label(tile,str(yy),(1,round((yy-y)*scale)),size=.34)
+            if detector:
+                for candidate in candidates[shot['n']][j]['positions']:
+                    xx,yy=candidate['center']
+                    px,py=round((xx-x)*scale),round((yy-y)*scale)
+                    color=(73,241,214) if candidate['continued'] else (96,200,255)
+                    cv2.drawMarker(tile,(px,py),color,cv2.MARKER_CROSS,8)
+                    label(tile,'P'+str(candidate['id']),(px+3,py-4),color)
             row.append(tile)
         while len(row)<5:
             row.append(np.zeros_like(row[0]))
@@ -99,6 +118,9 @@ def index(video, session, work, region):
             tiles.clear()
     video_hash = sha(video)
     save(work/'index.json',dict(source=video_hash,shots=shots,meta=meta))
+    if detector:
+        save(work/'candidates.json',dict(source=video_hash,index=sha(work/'index.json'),
+                                        shot_candidates=candidates))
     print(len(shots),'contacts',video_hash)
 
 
@@ -108,4 +130,5 @@ if __name__=='__main__':
     for name in ('video','session','work'):
         p.add_argument(name,type=Path)
     p.add_argument('--region',type=int,nargs=4,metavar=('X','Y','W','H'))
+    p.add_argument('--model', type=Path, help='Suggest player centres with the local pose model')
     index(**vars(p.parse_args()))

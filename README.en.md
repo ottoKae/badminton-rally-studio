@@ -1,4 +1,4 @@
-# Badminton Rally Studio
+# Badminton Rally Studio 2.0
 
 [简体中文](README.md) · **English**　｜　[Portrait video preview](#portrait-video-preview) · [Team rotation matches](#team-rotation-matches) · [Install](#install) · [Review a match](#review-a-match) · [Exports](#exports)
 
@@ -9,6 +9,15 @@ Give Codex a fixed-camera badminton recording. It cuts the waits between points,
 | [![A player prepares to return the shuttle in the backcourt](docs/clean.webp)](docs/clean.webp) | [![The same frame with a yellow shuttle trail and a rally number](docs/trail.webp)](docs/trail.webp) |
 
 Both images show the same frame. Select an image to enlarge it. We blurred faces and jersey lettering in the examples, including bystanders’ faces. **Regular exports do not apply this blur.**
+
+## How to review a match in 2.0
+
+1. **Check for missed rallies.** Serve locations and visible court lines guide a side-boundary estimate. Weak evidence keeps the full width. Codex reviews edge tracks, abrupt position changes, cuts and possible flights between rallies. A reviewed exclusion can remove a stray detection in a specific area for a few frames while retaining other shots there. These flags never award points.
+2. **Inspect tactics.** In `review.html`, select a grid cell to replay shots from that area or see where opponents received them. Review serves, returns, high or low contacts and doubles formations. Actual landings are recorded separately. Unknown locations stay blank.
+3. **Compare movement.** Group the evidence by court end and shot type. Review five moments from preparation and racket setup through contact, follow-through and recovery. Recovery time requires an observed ready position. Combine histories only after confirming the same player.
+4. **Find highlights.** Unless you specify rallies, the editor considers trail coverage, shot variety and spacing to select up to four shortcuts and two slow-motion replays.
+
+For singles or doubles, ask for “movement review without a score or winner” to disable scoring and outcome inference. **Standard storage** keeps the original recording, clean cut, Channels video and local reports. See [Exports](#exports).
 
 ## Portrait video preview
 
@@ -153,14 +162,25 @@ For individual feedback, add “I start on the left of the near court in blue. S
 
 ## Exports
 
-Each run creates `outputs/<video-name>-<run-id>/` in the current workspace. In standard mode, keep both HTML pages and all three videos together. **Team rotation mode** exports four files. Keep the portrait video, cover, offline player and scorecard together.
+Each run creates `outputs/<video-name>-<run-id>/` in the current workspace. Open `review.html` first. Move the complete delivery folder together. All modes keep the original in place and leave older archives untouched.
+
+| Storage | Match videos retained for singles and doubles | Default review playback |
+|---|---|---|
+| `standard` (default) | Channels and clean landscape cut | Clean cut |
+| `compact` | Channels only | Match section of the Channels video |
+| `full` | Channels, clean cut and landscape trail | Landscape trail |
+
+Ask for compact storage or add `--storage compact` or `--storage full` to `scan` or `publish`. All modes retain the cover, offline reports and any personal movement package. **Team rotation** keeps the Channels video, cover, offline player and scorecard. Landscape-only requests keep both landscape videos.
+
+After media checks, the workflow saves a local `delivery.json` manifest. It removes only reproducible caches for this run and landscape exports excluded by your selection. Keep the original, annotations and tracks for future edits. From the repository root, run `python -B skills/badminton-rally-review/scripts/delivery.py "OUTPUT_DIRECTORY"` to detect missing or changed files without the original. This cannot verify player identity or scoring.
 
 | File | Use |
 |---|---|
 | `trail-channels.mp4` · `channels-review.html` | WeChat Channels video and offline player. Jump to a rally, highlight or chapter. |
 | `cover.jpg` | 3:4 WeChat Channels cover, 1080 × 1440. |
-| `clean.mp4` · `trail.mp4` | Compare the clean landscape cut with the shuttle trail. |
-| `review.html` | Read rally notes, switch landscape videos, slow down or replay a point. |
+| `clean.mp4` · `trail.mp4` | Clean and trail landscape cuts, retained according to the selected mode. |
+| `review.html` | Explore rally notes, tactics and zones. Select a rally to replay it. |
+| `个人动作复盘/index.html` | Review verified movement clips, grouped observations and practice plans for a confirmed player. |
 | `scorecard.csv` | Rotation results by rally, with source clip numbers, timestamps, evidence, round and running scores, and corrections. |
 | `shots.csv` | Inspect individual shots when the review includes shot records. |
 
@@ -170,7 +190,7 @@ Each run creates `outputs/<video-name>-<run-id>/` in the current workspace. In s
 [Skill instructions](skills/badminton-rally-review/SKILL.md) · [Portrait layout](skills/badminton-rally-review/references/portrait.md) · [Python dependencies](requirements.txt)
 
 1. `scan` creates frame sheets and a run ID. Scanning alone stops at the review material. Codex checks the recording and fills in `rallies.csv` under `work/badminton/<video-name>-<run-id>/session/`.
-2. `build --wide` checks the cuts, tracks the shuttle and exports the landscape pair. Codex uses the footage to prepare `review.csv`, `shots.csv` and `summary.json`.
+2. `build --wide` checks cuts and tracks the shuttle, producing both landscape cuts for review. Codex checks `video/court.jpg` and `video/quality.json`, reviews flags and completes the annotations. Finish any personal movement review before publication.
 3. `publish` creates the WeChat Channels video, cover and review pages. `verify` checks the results. Keep the same workspace, source video and `--run` ID. You can reuse the tracks when editing captions or replay choices.
 
 If PyTorch cannot use CUDA or FFmpeg lacks CUDA decoding or `h264_nvenc` encoding, use `--software` for both `build` and `publish`. For landscape only, add `--no-mobile` to both. Set `RALLY_PYTHON` to the full path of the interpreter to use a custom environment.

@@ -57,17 +57,23 @@ def call(repo, script, *args):
 
 
 def import_rows(table):
+    summary = table.parent/'summary.json'
+    no_score = summary.exists() and json.loads(summary.read_text(encoding='utf-8-sig')).get('score_mode') == 'off'
     records = []
     with table.open(encoding="utf-8-sig", newline="") as stream:
         for i, r in enumerate(csv.DictReader(stream), 1):
             if int(r["id"].strip().upper().removeprefix("R")) != i:
                 raise ValueError(f"Expected chronological id {i}")
             s, w = r["server"].strip().upper(), r["winner"].strip().upper()
+            if no_score:
+                w = '?'
             data = dict(start_sec=float(r["start"]), end_sec=float(r["end"]),
                         server=None if s in ("", "?") else s,
                         winner=None if w in ("", "?", "LET") else w,
                         note=r.get("note", ""))
             status = r.get("status", "").lower().strip()
+            if no_score:
+                status = 'unclear'
             data["status"] = status or {"?": "unclear", "LET": "let"}.get(w, "point")
             for col in ["gap_before", "new_game", "boundary_uncertain", "server_uncertain"]:
                 data[col] = r.get(col, "").lower().strip() in ("1", "true", "yes", "y")

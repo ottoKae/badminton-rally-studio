@@ -38,7 +38,7 @@ def _card(plan, path):
     for y in (102,144,326):
         line([(956-round(276*y/520),y),(1080,y)], '#254640', 4)
     line([(64,54),(64,96)], lime, 10)
-    text(90,75,'羽毛球双打复盘',42,fg)
+    text(90,75,'羽毛球单打复盘' if plan.get('singles') else '羽毛球双打复盘',42,fg)
     text(1018,75,clock(plan['total']),42,dim,'r')
     n = text(54,226,str(plan['count']),178,lime,width=415)
     text(78+n,249,'个回合',91,lime)

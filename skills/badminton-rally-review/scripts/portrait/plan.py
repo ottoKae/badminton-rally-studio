@@ -62,7 +62,11 @@ def make_plan(data):
             z = s['zone'].strip()
             if z.startswith(('左','右','中')):
                 zones['中' if z.startswith('中场') and '路' in z else z[0]] += 1
-    score = Counter(r['winner'] for r in rows)
+    off = info.get('score_mode')=='off'
+    score = Counter() if off else Counter(r['winner'] for r in rows)
+    target = data.get('tactics',{}).get('target')
+    if target:
+        zones = {name:sum(target[k::3]) for k,name in enumerate('左中右')}
     panels, chapters, clips, bars = [], [], [], []
     cursor = 0
 
@@ -121,7 +125,7 @@ def make_plan(data):
         issue = r['loss'].strip()
         if r['winner']=='A' and issue and not re.search('未定|不明|遮挡|待核|不清|无法|不确定',issue):
             groups[issue].append(r['number'])
-    issues = edit.get('priorities')
+    issues = [] if off else edit.get('priorities')
     if issues is None:
         ranked = sorted(groups, key=lambda text:-len(groups[text]))
         issues = [dict(level='高' if len(groups[t])>1 else '中', title=t, ids=groups[t]) for t in ranked[:4]]
@@ -155,13 +159,33 @@ def make_plan(data):
             start = max(0,length(r)-size) if focus.get('tail') else 0
             append(r,start,start+size)
 
-    # Rank only the observed rallies. Prefer multiple contacts, changes of shot and a clear trajectory.
+    # Greedily diversify the first four suggestions. Explicit editorial choices win.
+    def themes(r):
+        tags = {s.get('family',s['kind']) for s in r['shots']}
+        if r.get('formation'):
+            tags.add(r['formation'])
+        if len(r['shots'])>=3 or length(r)>=720:
+            tags.add('多拍')
+        return tags
+
     def merit(r):
         hits = r['shots']
-        coverage = r.get('tracked_frames',0)/max(1,r.get('active_frames',0))
-        return (min(5,len(hits))+len({s['kind'] for s in hits})+min(length(r)/240,3)
-                +coverage*2+(r['winner']=='B')*.5)
-    ranked = sorted(rows,key=merit,reverse=True)
+        coverage = min(1,r.get('tracked_frames',0)/max(1,r.get('active_frames',0)))
+        quality = min(4,len(hits)) + len({s['kind'] for s in hits}) + min(length(r)/240,3)
+        return quality + coverage*2 + (1 if r.get('formation') else 0)
+
+    remaining = sorted(rows,key=merit,reverse=True)
+    ranked, seen = [], set()
+    while remaining and len(ranked)<4:
+        def priority(r):
+            novelty = len(themes(r)-seen)
+            distance = min((abs(x['number']-r['number']) for x in ranked),default=0)
+            return merit(r) + 2*min(2,novelty) + min(1,4*distance/n)
+        best = max(remaining,key=priority)
+        ranked.append(best)
+        seen.update(themes(best))
+        remaining.remove(best)
+    ranked.extend(remaining)
     picks = edit.get('highlights') or [dict(id=r['number']) for r in ranked[:2 if n>4 else 1]]
     if len(picks)>2 or len({int(v['id']) for v in picks})!=len(picks):
         raise ValueError('Select one or two distinct highlights')
@@ -178,7 +202,7 @@ def make_plan(data):
     stars = []
     for i in sorted(chosen):
         hits = row(i)['shots']
-        title = chosen[i] or (hits[0]['kind'][:6] if hits else '精彩回合')
+        title = chosen[i] or row(i).get('formation','')[:6] or (hits[0]['kind'][:6] if hits else '精彩回合')
         c = chapters[i-1]
         c['title'] = f'★ 第 {i:02d} 回合 · {title}'
         stars.append(dict(number=i,title=title,frame=c['frame'],end=c['frame']+length(row(i))))
@@ -206,7 +230,7 @@ def make_plan(data):
         for j,t in enumerate(offsets or [0]):
             panel(cursor+(2*t if j else 0),'study',i,active=j,**content)
         append(r,start,stop,True)
-    chapter('总结 · 得失分与接球区')
+    chapter('总结 · 动作与接球区' if off else '总结 · 得失分与接球区')
     # Keep the summary legible using actual match footage, even on short recordings.
     r = min(rows,key=lambda x:abs(length(x)-600))
     panel(cursor,'summary',r['number'])
@@ -218,10 +242,13 @@ def make_plan(data):
                 raise ValueError(f'Overlapping or unordered {key} at {a[key]}')
     contacts = {str(r['number']): sorted({round(float(s[k])+(r['offset']-r['begin'])/60,5)
                 for s in r['shots'] for k in ('t','receiver_t')}) for r in rows}
-    return dict(layout='phone-channels', cover_frame=edit.get('cover_frame'),
+    return dict(layout='phone-channels', singles='单打' in info.get('title',''), cover_frame=edit.get('cover_frame'),
                 main=main,total=cursor,count=n,neutral=neutral,identity=label,
                 stars=stars,sections=sections(panels),contacts=contacts,
-                score=dict(score),zones=dict(zones),uncertain=[r['number'] for r in rows if r['winner']=='?'],
-                inferred=any(r['basis']=='next_serve' for r in rows),
+                score=dict(score),zones=dict(zones),uncertain=[] if off else [r['number'] for r in rows if r['winner']=='?'],
+                score_off=off,observations=[len(data.get('counts',{})),sum(len(r['shots']) for r in rows),len(picks)],
+                study_notes=info.get('study_notes') or ['只统计已核实的击球样本。','回看星标回合，关注击球后的第一步。'],
+                receiver_map=target,origin_map=data.get('tactics',{}).get('origin'),
+                inferred=not off and any(r['basis']=='next_serve' for r in rows),
                 issues=issues,focus=focus,highlights=[int(v['id']) for v in picks],
                 panels=panels,chapters=chapters,clips=clips,bars=bars)

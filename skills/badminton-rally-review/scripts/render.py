@@ -16,14 +16,18 @@ def timeline(plan):
         n+=b-a;prev=b
     return rr,n
 
-def framesets(paths,pts,rows):
+def framesets(paths,pts,rows,court=None):
     d=data(paths)
+    times=np.loadtxt(pts,skiprows=1,delimiter=',')[:,1]
     freq=Counter((round(x/5),round(y/5)) for p in d.values() for x,y,v in p)
     size=max(38,len(d)//105)
     for t,vals in d.items():
         d[t]=[(x,y,v) for x,y,v in vals if freq[round(x/5),round(y/5)]<size]
+    if court:
+        from court import filter_candidates
+        src,override,folder=court
+        bounds=filter_candidates(src,rows,d,override,folder,times)
     blocks=resolve(d)
-    times=np.loadtxt(pts,skiprows=1,delimiter=',')[:,1]
     pieces=[]
     for ar in blocks:
         # A peak on a white shoe or line can fit between two real observations.
@@ -55,13 +59,24 @@ def framesets(paths,pts,rows):
                 span=np.linalg.norm(np.ptp(a[:,1:3],axis=0))
                 if span<38 or (len(a)<5 and span<72) or np.median(a[:,3])<.292:continue
                 ix=a[:,0].astype(int); p=a.copy(); p[:,0]=times[ix]; pieces.append(p)
+    if court:
+        left,right=bounds['core_left'],bounds['core_right']
+        edge_times=[]
+        for p in pieces:
+            mask=((left>0)&(p[:,1]<left+15))|((right<1919)&(p[:,1]>right-15))
+            if mask.any():
+                edge_times.append(float(p[mask,0][0]))
+        for r in rows:
+            r['edge_times']=[round(t,3) for t in edge_times if r['serve']<=t<r['landing']]
+        from quality import gaps
+        gaps(rows,pieces,folder)
     return pieces
 
 def stamp(t):
     v=math.floor(t*100+.00001);return f'{v//360000}:{v//6000%60:02d}:{v//100%60:02d}.{v%100:02d}'
 
-def trails(folder,rr,paths,ptspath,accept=None):
-    pieces=framesets(paths,ptspath,rr)
+def trails(folder,rr,paths,ptspath,accept=None,court=None,*,legacy_overlay=False):
+    pieces=framesets(paths,ptspath,rr,court)
     header="""[Script Info]
 ScriptType: v4.00+
 PlayResX: 1920
@@ -84,28 +99,43 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         draw(0,k,k+L,r'{\an7\pos(0,0)\p1\bord0\1c&H25180A&\alpha&H31&}m 40 36 l 194 36 194 88 40 88')
         draw(0,k,k+L,r'{\an7\pos(0,0)\p1\bord0\1c&H46E9FF&}m 40 36 l 46 36 46 88 40 88')
         draw(1,k,k+L,r'{\an4\pos(60,63)\bord0\b1\fs24\fsp1}RALLY  '+r'{\fs34\1c&H46E9FF&}'+f'{q:02d}')
+        # Old archives included padded observations and drew tails to clip end.
+        # New edits use one half-open interval for both coverage counts.
+        first,stop=i,j
+        if not legacy_overlay:
+            first=max(i,math.ceil(r['serve']*60-1e-7))
+            stop=min(j,math.ceil(r['landing']*60-1e-7))
+        if stop<=first:raise ValueError(f'No active frames in rally {q}')
         valid={};groups=0
         for p in pieces:
             if p[0,0]>r['landing']+.055 or p[-1,0]<r['serve']-.035:continue
             z=p[(p[:,0]>=r['serve']-.06)&(p[:,0]<=r['landing']+.06)]
             if len(z)<3:continue
             if accept is not None and not accept(r,z):continue
-            groups+=1
             a,b=round(z[0,0]*60),round(z[-1,0]*60)
+            if not legacy_overlay:
+                a,b=max(first,a),min(stop-1,b)
+                if b<a:continue
+            groups+=1
             real=set(np.rint(z[:,0]*60).astype(int))
             for t in range(a,b+1):
                 x,y=[round(np.interp(t/60,z[:,0],z[:,col])) for col in (1,2)]
-                valid[t]=(x,y,groups,int(t in real))
+                if legacy_overlay or t in real or t not in valid:
+                    valid[t]=(x,y,groups,int(t in real))
         r['tracked_frames']=len(valid)
         r['samples']=sum(p[-1] for p in valid.values())
-        r['active_frames']=round(60*(r['landing']-r['serve']))
+        if legacy_overlay:
+            r['active_frames']=round(60*(r['landing']-r['serve']))
+        else:
+            r['interpolated_frames']=len(valid)-r['samples']
+            r['active_frames']=stop-first
         r['segments']=groups
         if not valid:continue
         for t,(x,y,g,obs) in sorted(valid.items()):
             wr.writerow([q,round(t/60,5),t-i+k,g,x,y,'peak' if obs else 'between'])
         # A short fading tail, with a hollow ring leaving the actual shuttle visible.
         hist=[]
-        for t in range(i,j):
+        for t in range(first,stop):
             now=t-i+k
             if t in valid:
                 x,y,g,_=valid[t]
@@ -134,13 +164,17 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                 draw(3,now,now+1,r'{\an7\pos(0,0)\p1\bord1.45\1c&H4BF6FF&\3c&H301B08&}'+' '.join(circle))
     f.close();loc.close()
 
-def render(src,plan,track,folder,out,software=False):
-    src=src.resolve();out=out.resolve();folder=folder.resolve();out.mkdir(parents=True,exist_ok=True);folder.mkdir(parents=True,exist_ok=True)
-    rows,n=timeline(plan)
+def overlay(src,plan,track,folder,rows,*,legacy_overlay=False):
     paths=[track/'candidates.csv']
     if (track/'secondary.csv').exists():paths.append(track/'secondary.csv')
-    trails(folder,rows,paths,track/'pts_map.csv')
+    court=None if legacy_overlay else (src,plan.parent/'session'/'court.json',folder)
+    trails(folder,rows,paths,track/'pts_map.csv',court=court,legacy_overlay=legacy_overlay)
     (folder/'timeline.json').write_text(json.dumps(rows,ensure_ascii=False,indent=1),encoding='utf8')
+
+def render(src,plan,track,folder,out,software=False,*,legacy_overlay=False):
+    src=src.resolve();out=out.resolve();folder=folder.resolve();out.mkdir(parents=True,exist_ok=True);folder.mkdir(parents=True,exist_ok=True)
+    rows,n=timeline(plan)
+    overlay(src,plan,track,folder,rows,legacy_overlay=legacy_overlay)
     print('total frames',n, 'coverage per rally', [round(100*r['tracked_frames']/r['active_frames']) for r in rows],flush=True)
     pcm=subprocess.check_output(['ffmpeg','-v','error','-i',str(src),'-map','0:a:0','-ac','2','-ar','48000','-f','s16le','-'])
     pcm=np.frombuffer(pcm,dtype='<i2').reshape(-1,2)

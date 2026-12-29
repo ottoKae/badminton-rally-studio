@@ -14,6 +14,7 @@ import numpy as np
 from frames import load, save, sha, sources
 from movie import render
 from page import report
+from phases import PHASES, FIELDS, phases, summary, assign_sides
 
 
 def measure(clip):
@@ -44,12 +45,20 @@ def prepare(video, session, work, player, review):
     if review.get('confirmed_player')!=track['player'] or not review.get('profile'):
         raise ValueError('Confirm the participant before publishing.')
     matches={c['n']:c for c in track['clips']}
+    rallies=list(csv.DictReader(load(session/'rallies.csv').splitlines()))
+    assign_sides(matches,json.loads(load(session/'summary.json')),len(rallies))
     screened=set(review['checked'])
+    confirmed=set(review.get('identity_checked',[]))
+    if confirmed-set(matches):
+        raise ValueError('Check identity_checked shot numbers')
     if len(matches)!=len(shots) or screened-set(matches):
         raise ValueError('Match the review to the current shot list')
     for n,c in matches.items():
         if n not in screened or 'skip' in c:
             c['status']=c.get('skip',review.get('omit',{}).get(str(n),'未通过身份或画面复核'))
+            continue
+        if c.get('identity_checks') and n not in confirmed:
+            c['status']='人物连续性待复核'
             continue
         frames=c['frames']
         contact=sorted(frames,key=lambda f:abs(f['t']-c['t']))[:5]
@@ -59,6 +68,14 @@ def prepare(video, session, work, player, review):
             continue
         c['status']='已复核'
         c['tilt']=measure(c)
+        c['phases']=phases(c)
+    for n,seconds in review.get('ready_at',[]):
+        c=matches[n]
+        end=float(rallies[c['id']-1]['end'])
+        stop=min([end]+[x['t'] for x in matches.values() if x['id']==c['id'] and x['t']>c['t']])
+        if c['status']!='已复核' or 'ready' in c or not c['t']<seconds<stop:
+            raise ValueError(f'Check the reviewed recovery after shot {n}')
+        c['ready']=seconds
     sequence=[]
     for n,title,cue in review['edit']:
         c=matches[n]
@@ -80,6 +97,7 @@ def prepare(video, session, work, player, review):
         c.update(next_time=tm,reply=reply)
     if len({x[0] for x in review['responses']})!=len(review['responses']):
         raise ValueError('Duplicate contact')
+    data['analysis']=summary(matches)
     return matches,data,meta
 
 
@@ -89,24 +107,37 @@ def table(path,rows):
 
 
 def records(out, review, matches, prior):
-    rows=[['序号','回合','原片击球秒','种类','接球区域','骨架复核','有躯干点帧','采样帧','投影侧倾度_右正','复核对手击球秒','回击方式']]
+    extra = [name+field for name in PHASES for field in FIELDS]
+    rows=[['序号','回合','原片击球秒','种类','接球区域','骨架复核','有躯干点帧','采样帧','投影侧倾度_右正',
+           '复核对手击球秒','回击方式','本人场区','确认恢复准备秒','连续性复核时码',*extra]]
     for n,c in matches.items():
+        values = [point['values'].get(field,'') for point in c.get('phases',[]) for field in FIELDS]
         rows.append([n,c['id'],c['t'],c['kind'],c['zone'],c['status'],c.get('detected',''),
-                     len(c.get('frames',[])),c.get('tilt',''),c.get('next_time',''),c.get('reply','')])
+                     len(c.get('frames',[])),c.get('tilt',''),c.get('next_time',''),c.get('reply',''),
+                     c['side'],c.get('ready',''),' '.join(map(str,c.get('identity_checks',[]))),
+                     *(values or ['']*len(extra))])
     table(out/'shots-motion.csv',rows)
-    header=['档案编号','场次','原片摘要','动作','已复核对手接球数','对手低手次数','两拍间隔中位秒']
+    old=['档案编号','场次','原片摘要','动作','已复核对手接球数','对手低手次数','两拍间隔中位秒']
+    header=old+['本人场区','选拍数','骨架复核数','复核回位数','恢复准备间隔中位秒']
     history=[header]
     if prior:
         with prior.open(encoding='utf-8-sig',newline='') as f:
             previous=list(csv.reader(f))
-        if previous[0]!=header or any(r[0]!=review['profile'] for r in previous[1:]):
+        if (not previous or previous[0] not in (old,header) or
+                any(len(r)!=len(previous[0]) or r[0]!=review['profile'] for r in previous[1:])):
             raise ValueError('Confirm the same athlete and metric definitions before merging history')
-        history.extend(r for r in previous[1:] if r[2]!=review['source'])
-    for kind in sorted({c['kind'] for c in matches.values() if 'reply' in c}):
-        group=[c for c in matches.values() if c['kind']==kind and 'reply' in c]
-        history.append([review['profile'],review['label'],review['source'],kind,len(group),
-                        sum(c['reply']=='低手' for c in group),
-                        round(median(c['next_time']-c['t'] for c in group),2)])
+        for row in previous[1:]:
+            if row[2]!=review['source']:
+                history.append(row if previous[0]==header else row+['未标注','','','',''])
+    for kind, side in sorted({(c['kind'],c['side']) for c in matches.values()}):
+        group=[c for c in matches.values() if c['kind']==kind and c['side']==side]
+        replies=[c for c in group if 'reply' in c]
+        recovered=[c['ready']-c['t'] for c in group if 'ready' in c]
+        history.append([review['profile'],review['label'],review['source'],kind,len(replies),
+                        sum(c['reply']=='低手' for c in replies),
+                        round(median(c['next_time']-c['t'] for c in replies),2) if replies else '',
+                        side,len(group),sum(c['status']=='已复核' for c in group),len(recovered),
+                        round(median(recovered),2) if recovered else ''])
     table(out/'history.csv',history)
     plan=['# '+review['label']+' · 个人训练计划','',review['lead'],'']
     for i,(title,why,drill,test) in enumerate(review['practice'],1):
@@ -134,6 +165,18 @@ def verify(out,data,edit,audio):
     for c in data['clips']:
         if esc(c['title']) not in page:
             raise ValueError('Report is missing a clip')
+    with (out/'shots-motion.csv').open(encoding='utf-8-sig',newline='') as f:
+        records=list(csv.reader(f))
+    if not records or any(len(r)!=len(records[0]) for r in records):
+        raise ValueError('Inconsistent motion table')
+    for section in ['by_side','by_kind']:
+        groups=data['analysis'][section].values()
+        if (sum(g['selected'] for g in groups)!=len(records)-1 or
+            sum(g['accepted'] for g in groups)!=len(data['analysis']['phases']) or
+            any(g['selected']!=g['accepted']+g['excluded'] for g in groups)):
+            raise ValueError('Motion cohort mismatch')
+    if '本次复核范围' not in page or '双踝距离' not in page:
+        raise ValueError('Missing motion evidence')
     return probe
 
 
@@ -166,7 +209,7 @@ def main():
                  'each selected shot has >=60% torso coverage, marked frame and >=3/5 central frames',
                  'complete 1080x1920 30fps decode, expected frames, A/V difference <50ms when present',
                  'ordered chapters and report titles'],streams=streams,edit=edit,
-                 selected=[c['n'] for c in data['clips']], reviewed=count, total=len(matches),
+                 analysis=data['analysis'],selected=[c['n'] for c in data['clips']], reviewed=count, total=len(matches),
                  outputs={f.name:sha(f) for f in a.out.iterdir()},passed=True)
     save(a.work/'verification.json',results)
     print(f"PASS {count}/{len(matches)} reviewed. {edit['frames']/30:.2f}s, {len(edit['chapters'])} chapters.")
