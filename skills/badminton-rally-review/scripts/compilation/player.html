@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>羽毛球 · 多场快剪</title>
+<style>
+*{box-sizing:border-box}
+:root{--lime:#ddfb6c;--cream:#f5f8f2;--teal:#0b332f;--line:#dce6dd;--muted:#506f66;--gold:#ffdb86}
+body{margin:0;background:#edf2ec;color:var(--teal);font:15px/1.45 "Microsoft YaHei","PingFang SC",Arial,sans-serif;font-variant-numeric:tabular-nums}
+button{background:none;border:none;cursor:pointer;color:inherit;font:inherit;padding:0;touch-action:manipulation}button:hover{background:#eff5e7}button:focus-visible{outline:3px solid #4a9983;outline-offset:-2px}
+button:disabled{opacity:.5;cursor:default}
+header{background:#092c27;color:white}
+header>div,main{width:min(1160px,94%);margin:auto}
+aside,.head>div,.entry div{min-width:0;overflow-wrap:anywhere}.head .quick,.line small{flex-shrink:0}
+header>div,.line,.commands,.segments,.quick,.head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header>div{height:64px}
+header b{display:flex;align-items:center;gap:10px;font-size:17px;letter-spacing:1px}
+header svg{flex-shrink:0;width:33px;height:33px;fill:var(--lime)}
+header b{min-width:0}#event{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#length{white-space:nowrap;font:bold 15px Arial;letter-spacing:2px;color:#bfd8cb}
+main{display:grid;grid-template-columns:minmax(294px,min(42%,calc(56.25vh - 92px))) minmax(0,1fr);gap:24px;align-items:start;padding:22px 0}
+.screen{background:#061f1c;border-radius:18px;overflow:hidden;position:sticky;top:12px}
+video{display:block;width:100%;aspect-ratio:9/16;object-fit:contain}
+.commands{color:white;padding:10px 12px;gap:4px;background:#123e37}
+.commands button{flex:1;border-radius:9px;font-size:14px;height:38px}
+.commands button:hover{background:#26584e}
+#repeat{color:var(--lime);font-weight:bold}
+h1,h2,p{margin:0}h1{font-size:31px;letter-spacing:1px}h1 i{font-style:normal;font-weight:400;color:#8aaba1;margin:0 7px}
+.stats{color:var(--muted);font-size:14px;margin-top:5px}
+.quick button{background:#133f36;color:white;border-radius:24px;padding:12px 18px;font-weight:bold;white-space:nowrap}
+.quick button span{color:var(--lime);margin-right:6px;font-size:13px}
+.panel{background:#fff;padding:18px;border-radius:18px;margin-top:16px;border:1px solid var(--line)}
+.line h2{font-size:17px}
+.line small{font-size:13px;color:#85611b}
+#active{color:#456a5d;font-size:14px;margin:5px 0 12px}
+#balls{display:grid;grid-template-columns:repeat(11,1fr);gap:5px}
+#balls button{position:relative;border:1px solid #d2e0d8;border-radius:7px;text-align:center;font:bold 16px/2.05 Arial;background:#f9fcf7}
+#balls button.star{color:#856107;border-color:#e2b342;background:#fff9eb}
+.star:after{position:absolute;content:"★";top:1px;right:1px;color:#c99725;font:10px/1 Arial}
+#balls button:hover{background:#dcead5}
+#balls button.on{background:var(--lime);border-color:#b7d649;color:#112d23}
+.segments{gap:2px;background:#ecf1eb;border-radius:11px;padding:4px;margin-bottom:10px}
+.segments button{flex:1;font-weight:bold;border-radius:8px;padding:9px}
+.segments button[aria-pressed=true]{background:#113f35;color:white}
+.segments button>span:first-child{color:#e7af31}
+#list{display:grid;gap:3px}
+.entry{display:grid;grid-template-columns:45px minmax(0,1fr) 76px minmax(66px,max-content);align-items:center;gap:10px;width:100%;border-radius:9px;padding:9px 12px;text-align:left}
+.entry b{font:700 20px Arial;color:#77968d}
+.entry strong{font-size:16px;line-height:1.4;display:block}
+.entry small{display:block;color:var(--muted);font-size:13px;line-height:1.6}
+.entry time,.entry em{text-align:right;font:600 15px Arial;color:#49695d}
+.entry em{font-size:17px;color:#0b5b4b}
+.entry.on{background:#0c3932;color:white}
+.entry.on b,.entry.on em{color:var(--lime)}
+.entry.on small,.entry.on time{color:#c5ddd5}
+#lead .entry{grid-template-columns:30px minmax(0,1fr) minmax(46px,max-content)}
+[hidden]{display:none!important}
+@media(max-width:870px){
+main{grid-template-columns:36% 1fr;gap:12px}.panel{padding:12px}h1{font-size:23px}.quick button{font-size:13px;padding:10px 12px}
+.entry{grid-template-columns:25px minmax(0,1fr) 58px minmax(44px,max-content);padding:8px 6px;gap:6px}.entry strong,.entry em{font-size:14px}.entry time{font-size:13px}.entry b{font-size:16px}
+#balls{grid-template-columns:repeat(9,minmax(0,1fr))}#balls button{font-size:14px;line-height:2.4}.commands{padding:6px 4px}
+}
+@media(max-width:710px){
+header>div{height:42px}header b{font-size:13px}header #length{font-size:11px;letter-spacing:.8px}header svg{width:23px}
+main{display:block;padding:0 0 18px;width:100%}
+.screen{top:0;border-radius:0;z-index:1}
+video{height:47vh;height:47dvh;max-height:620px}
+aside{padding:13px 10px}.panel{margin-top:10px;border-radius:12px;padding:11px}
+h1{font-size:20px}.stats{font-size:12px}.quick button{font-size:12px;padding:10px 11px}.quick button span{margin-right:3px}
+.line h2{font-size:15px}.line small,#active{font-size:12px}.commands button{height:29px}
+#balls button{font-size:14px}.entry small{font-size:12px}.entry{gap:4px;grid-template-columns:22px 1fr 53px minmax(43px,max-content)}
+}
+</style>
+<header><div><b><svg viewBox="0 0 40 40"><g transform="rotate(35 20 20)"><path d="M7 5L12 1 17 25H14ZM15 3L20 0 25 3 21 25H19ZM28 1L33 5 26 25H23Z"/><path d="M14 27H26V30H14Z"/><path d="M14 32H26a6 6 0 1 1-12 0"/></g></svg><span id="event"></span></b><span id="length"></span></div></header>
+<main>
+<section class="screen">
+<video controls playsinline preload="metadata" poster="cover.jpg" src="matches.mp4"></video>
+<div class="commands"><button id="prev">上一球</button><button id="repeat">重看本球</button><button id="next">下一球</button><button id="speed">1.0 倍</button></div>
+</section>
+<aside>
+<div class="head"><div><h1><span id="player"></span><i>/</i>多场快剪</h1><div class="stats" id="stats"></div></div><div class="quick"><button id="main"><span>▶</span>直达正片</button></div></div>
+<section class="panel">
+<div class="line"><h2 id="now"></h2><small id="legend">★ 精彩回合</small></div>
+<p id="active"></p><div id="balls"></div>
+</section>
+<section class="panel">
+<div class="segments"><button id="matches" aria-pressed="true"></button><button id="picks" aria-pressed="false"><span>★</span> <span id="pickCount"></span></button></div>
+<div id="list"></div><div id="lead" hidden></div>
+</section>
+</aside>
+</main>
+<script type="application/json" id="plan">__PLAN__</script>
+<script>
+const $=id=>document.getElementById(id), v=document.querySelector('video')
+const plan=JSON.parse($('plan').textContent), {games,rows:clips,picks}=plan
+const pad=n=>String(n).padStart(2,'0'), time=t=>pad(Math.floor(t/60))+':'+pad(Math.floor(t%60))
+const player=plan.player==='比赛' ? '' : plan.player
+const score=g=>g.score ? g.score.join(' ∶ ') : ''
+const parts=items=>items.filter(Boolean).join(' · ')
+const place=r=>'第 '+r.no+' 场 · 第 '+r.rally+' 回合'
+clips.forEach((r,j)=>{
+ r.sec=r.begin/60
+ if(!r.lead && r.rally===1) games[r.no-1].ix=j
+})
+$('event').textContent=plan.title||'羽毛球比赛'
+$('length').textContent=time(plan.total/60)
+$('player').textContent=player||'羽毛球'
+document.title=$('player').textContent+' · 多场快剪'
+$('matches').textContent=games.length+' 场正片'
+$('pickCount').textContent='片头 '+picks+' 球'
+const wins=games.filter(g=>g.score && g.score[0]>g.score[1]).length
+const losses=games.filter(g=>g.score && g.score[0]<g.score[1]).length
+const results=wins+losses===games.length ? wins+' 胜 '+losses+' 负' : ''
+$('stats').textContent=parts([games.length+' 场',results,'实拍 '+(clips.length-picks)+' 回合'])
+
+function node(tag,text=''){
+ const el=document.createElement(tag)
+ el.textContent=text
+ return el
+}
+function button(where,index,cls='entry'){
+ const b=node('button')
+ b.className=cls
+ b.dataset.jump=index
+ b.onclick=()=>seek(index)
+ $(where).append(b)
+ return b
+}
+function entry(where,j,index,title,subtitle,result){
+ const b=button(where,index), label=node('div')
+ label.append(node('strong',title),node('small',subtitle))
+ b.append(node('b',pad(j+1)),label)
+ if(where==='list') b.append(node('em',result))
+ b.append(node('time',time(clips[index].sec)))
+}
+games.forEach((g,j)=>{
+ const team=[player,g.partner].filter(Boolean).join(' / ')
+ const opponent=g.opponents.length ? '对手　'+g.opponents.join(' / ') : g.mode
+ entry('list',j,g.ix,team||'第 '+g.no+' 场',opponent,score(g))
+})
+clips.slice(0,picks).forEach((r,j)=>{
+ entry('lead',j,j,r.note||place(r),r.note ? place(r) : games[r.no-1].mode)
+})
+function select(tab){
+ $('lead').hidden=!tab
+ $('list').hidden=tab
+ $('matches').setAttribute('aria-pressed',!tab)
+ $('picks').setAttribute('aria-pressed',tab)
+}
+$('matches').onclick=()=>select(false)
+$('picks').onclick=()=>select(true)
+function highlight(where,index){
+ Array.from($(where).children).forEach((b,i)=>{
+  b.classList.toggle('on',i===index)
+  b.setAttribute('aria-current',i===index?'true':'false')
+ })
+}
+let pos=-1, grp=-1
+function mark(j){
+ if(pos===j)return
+ pos=j
+ const r=clips[j], g=games[r.no-1]
+ $('now').textContent=(r.lead?'精选 '+(j+1)+' · ':'')+place(r)
+ $('active').textContent=parts([g.mode,g.round && '赛程第 '+g.round+' 轮',
+  r.side && (player?player+'在':'')+r.side,g.score && '终场 '+score(g)])
+ $('prev').disabled=j===0
+ $('next').disabled=j===clips.length-1
+ if(grp!==r.no){
+  grp=r.no
+  $('balls').replaceChildren()
+  const rallies=clips.slice(g.ix,g.ix+g.count)
+  $('legend').hidden=!rallies.some(k=>k.star)
+  rallies.forEach((k,n)=>{
+   const b=button('balls',g.ix+n,k.star?'star':'')
+   b.textContent=pad(k.rally)
+   b.setAttribute('aria-label',parts([place(k),k.star?'精彩回合':'',k.note]))
+  })
+ }
+ highlight('balls',r.rally-1)
+ highlight('list',r.lead?-1:r.no-1)
+ highlight('lead',r.lead?j:-1)
+}
+function seek(i){
+ if(i<0||i>=clips.length)return
+ mark(i)
+ v.currentTime=clips[i].sec+.001
+ v.play().catch(()=>{})
+}
+v.ontimeupdate=()=>{
+ if(v.seeking)return
+ let i=Math.max(0,pos)
+ while(i>0 && clips[i].sec>v.currentTime+.001)i--
+ while(i+1<clips.length && clips[i+1].sec<=v.currentTime+.001)i++
+ mark(i)
+}
+$('prev').onclick=()=>seek(pos-1)
+$('next').onclick=()=>seek(pos+1)
+$('repeat').onclick=()=>seek(pos)
+$('main').onclick=()=>{select(false);seek(picks)}
+$('speed').onclick=()=>{
+ const speeds=[1,.75,.5,1.25,1.5]
+ v.playbackRate=speeds[(speeds.indexOf(v.playbackRate)+1)%speeds.length]
+ $('speed').textContent=(v.playbackRate===1?'1.0':v.playbackRate)+' 倍'
+}
+mark(0)
+</script>
+</html>

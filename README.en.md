@@ -1,6 +1,6 @@
 # Badminton Rally Studio 2.0
 
-[简体中文](README.md) · **English**　｜　[Portrait video preview](#portrait-video-preview) · [Team rotation matches](#team-rotation-matches) · [Install](#install) · [Review a match](#review-a-match) · [Exports](#exports)
+[简体中文](README.md) · **English**　｜　[Portrait video preview](#portrait-video-preview) · [Multi-match compilation](#multi-match-compilation) · [Team rotation matches](#team-rotation-matches) · [Install](#install) · [Review a match](#review-a-match) · [Exports](#exports)
 
 Give Codex a fixed-camera badminton recording. It cuts the waits between points, keeps each rally from the serve to the end of play, and creates a shuttle trail, rally notes and slow-motion replays. Team rotation mode links recordings, keeps a running tally and reports points by lineup.
 
@@ -50,6 +50,26 @@ Upload `trail-channels.mp4` and select `cover.jpg` for your profile and sharing 
 </p>
 
 The cover uses a frame from a highlight. To change it, ask Codex to use a specific moment, such as contact in rally 5. The video duration and rally numbers stay the same.
+
+## Multi-match compilation
+
+Give Codex a folder of recordings or existing match projects. It builds one portrait video with a single opening reel, followed by every rally in actual match order.
+
+> Use $badminton-rally-review to combine these matches for WeChat Channels. Open with five exciting long rallies, then show every match in full with the waits removed. Label partners, opponents and confirmed final scores.
+
+- **Check the order.** Codex checks camera times, lineups and changes of ends. Scheduled round numbers may differ from the order of play. Imported wide-edit timelines contribute only the match rallies, so old intros and result cards do not repeat.
+- **Pick up to five across all matches.** When all candidates have complete shot counts for both teams, the longest exchanges by shot count come first in the ranking. Otherwise the ranking uses elapsed time from serve to dead shuttle. Starred rallies win ties. Lets, uncertain boundaries and excluded rallies stay out of the opener. If fewer than five qualify, the reel uses only those available.
+- **Keep the match intact.** The opener follows play order. The same rallies remain in their original positions in the main cut. The video preserves the full court and original sound with short fades at cuts. Each highlight and match gets a chapter. Use the offline player to jump to any match or rally.
+
+Codex prepares the [match list](skills/badminton-rally-review/references/compilation.md) locally. Each entry needs the original recording and either a reviewed project (`job` or `timeline`) or a `source` with `rallies` timed in seconds. From the repository root, preview the picks before rendering.
+
+```powershell
+$entry = 'skills/badminton-rally-review/scripts/match.py'
+python -I -B -X utf8 $entry work/matches.json compile --plan-only
+python -I -B -X utf8 $entry work/matches.json compile
+```
+
+For CPU rendering, add `--software` to the last command. Find the portrait video (`matches.mp4`), cover (`cover.jpg`) and offline player (`review.html`) under `outputs`. Keep manifests, recordings and outputs local.
 
 ## Team rotation matches
 
@@ -161,6 +181,8 @@ For individual feedback, add “I start on the left of the near court in blue. S
 - **Evidence**　Codex reviews each serve, final shot and gap. The model tracks the shuttle in the image. Occlusion can interrupt the trail. The report separates where the opponent took a shot from where the shuttle landed. It labels outcomes inferred from the next server.
 
 ## Exports
+
+A multi-match compilation produces `matches.mp4` (1080 × 1920 at 60 fps), `cover.jpg` (3:4), `review.html` and `delivery.json`. Keep these files together for offline playback.
 
 Each run creates `outputs/<video-name>-<run-id>/` in the current workspace. Open `review.html` first. Move the complete delivery folder together. All modes keep the original in place and leave older archives untouched.
 

@@ -94,7 +94,7 @@ def profile(src):
     if st.get('color_transfer','unknown') not in ('arib-std-b67','bt709','unknown'):raise ValueError('Use an SDR BT.709 or HLG source')
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
-    ap.add_argument('action',choices=['scan','build','publish','verify'])
+    ap.add_argument('action',choices=['scan','build','publish','verify','compile'])
     ap.add_argument('source',type=Path)
     ap.add_argument('session',type=Path,help='Editable annotations folder')
     ap.add_argument('job',type=Path,help='Job folder for temporary assets')
@@ -105,10 +105,19 @@ def main():
     ap.add_argument('--rotation',action='store_true')
     ap.add_argument('--part',type=Path,action='append',default=[])
     ap.add_argument('--storage',choices=('standard','compact','full'))
+    ap.add_argument('--plan-only',action='store_true')
     a=ap.parse_args()
     src,job,session,out=(p.resolve() for p in (a.source,a.job,a.session,a.out))
     # Only jobs created by match.py may have their own verified caches pruned.
     managed=(job/'source.txt').is_file() and session==job/'session' and job.name==out.name and job.parent.name=='badminton' and out.parent.name=='outputs' and job.parent.parent.parent==out.parent.parent
+    if a.action == 'compile':
+        from compilation.pipeline import run
+        return run(src,job,out,a.software,a.plan_only)
+    if (job/'compilation.json').is_file():
+        if a.action!='verify' or not (out/'delivery.json').is_file():
+            ap.error('Run compile again to create a new compilation')
+        delivery.verify(out)
+        return
     rotation = a.rotation or a.part or (job/'recordings.json').exists()
     if (out/'delivery.json').exists() and a.action=='verify':
         spec=delivery.verify(out)

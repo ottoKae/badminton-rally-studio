@@ -37,6 +37,18 @@ def verify(folder):
     folder = folder.resolve(strict=True)
     spec = read(folder/'delivery.json')
     require(spec['version']=='2.0' and spec['files'], 'No completed 2.0 delivery')
+    if spec['storage']=='compilation':
+        require(set(spec['files'])=={'matches.mp4','review.html','cover.jpg'}, 'Incomplete compilation')
+    else:
+        required_media(spec)
+    for rel, expected in spec['files'].items():
+        path = folder/rel
+        require(inside(folder,path) and path.is_file() and digest(path)==expected, f'Missing or changed: {rel}')
+    print(f"Checked {len(spec['files'])} retained files ({spec['storage']}). No raw video required.")
+    return spec
+
+
+def required_media(spec):
     movies = {'clean.mp4','trail.mp4'} if not spec['rotation'] else set()
     if spec.get('mobile',True):
         movies.update(['cover.jpg','trail-channels.mp4','channels-review.html'])
@@ -46,11 +58,6 @@ def verify(folder):
             movies.discard('clean.mp4')
     require(movies.union({'scorecard.csv' if spec['rotation'] else 'review.html'}) <= spec['files'].keys(),
             'Incomplete media manifest')
-    for rel, expected in spec['files'].items():
-        path = folder/rel
-        require(inside(folder,path) and path.is_file() and digest(path)==expected, f'Missing or changed: {rel}')
-    print(f"Checked {len(spec['files'])} retained files ({spec['storage']}). No raw video required.")
-    return spec
 
 
 def clean_cache(job):
