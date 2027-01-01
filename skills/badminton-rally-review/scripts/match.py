@@ -14,7 +14,7 @@ def main():
     ap.add_argument('--part', type=Path, action='append', default=[],
                     help='Additional recording in reviewed order, repeat during rotation scan')
     ap.add_argument('--storage', choices=('standard','compact','full'), help='Default: standard. Retain the original in every mode.')
-    ap.add_argument('--plan-only', action='store_true', help='Preview the ordered compilation and top five without rendering')
+    ap.add_argument('--plan-only', action='store_true', help='Preview the ordered compilation and top ten without rendering')
     a = ap.parse_args()
     if a.plan_only and a.action != 'compile':
         ap.error('--plan-only is for compile')

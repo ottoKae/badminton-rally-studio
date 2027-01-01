@@ -230,6 +230,7 @@ __marimo__/
 !/README.en.md
 !/docs/
 /docs/*
+!/docs/diary.webp
 !/docs/clean.webp
 !/docs/trail.webp
 !/docs/rally.webp

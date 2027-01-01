@@ -10,7 +10,7 @@ from PIL import Image
 
 import delivery
 from .movie import FF, chapters, render
-from .plan import make_plan
+from .plan import COVER_FRAMES, OPENING, make_plan
 
 
 def check(plan, out):
@@ -19,6 +19,21 @@ def check(plan, out):
                                       "-show_chapters", "-of", "json", path]))
     v, a = data["streams"][:2]
     count = plan["total"]
+    rows = plan["rows"]
+    lead, body = rows[:plan["picks"]], rows[plan["picks"]:]
+    selected = [r for r in body if r.get("selected")]
+    delivery.require(rows[0]["begin"] == plan["cover_frames"] == COVER_FRAMES
+                     and all(x["end"] == y["begin"] for x, y in zip(rows, rows[1:]))
+                     and all(r["end"]-r["begin"] == r["b"]-r["a"] for r in rows)
+                     and rows[-1]["end"] == count and body[0]["begin"] == plan["header"],
+                     "Cover or timeline gap")
+
+    def source_cuts(group):
+        return [(r["no"], r["rally"], r["a"], r["b"]) for r in group]
+
+    delivery.require(0 < len(lead) <= OPENING and source_cuts(lead) == source_cuts(selected)
+                     and all(r["eligible"] and r["lead"] for r in lead),
+                     "Opening does not match the selected rallies in the body")
     delivery.require((v["codec_name"], v["width"], v["height"], v["avg_frame_rate"],
                       v["display_aspect_ratio"], int(v["nb_frames"])) ==
                      ("h264", 1080, 1920, "60/1", "9:16", count), "Wrong video format, frame count or rate")
@@ -37,12 +52,14 @@ def check(plan, out):
     # Decode both tracks all the way through the last rally.
     sp.run(FF + ["-i", path, "-map", "0:v:0", "-map", "0:a:0", "-f", "null", "-"], check=True)
     return dict(frames=count, seconds=count/60, chapters=len(data["chapters"]),
+                cover_frames=plan["cover_frames"], rallies=len(body), body_at=plan["header"]/60,
                 audio_seconds=float(a["duration"]), decoded=True)
 
 
 def run(spec, job, out, software, plan_only):
     plan = make_plan(spec)
     delivery.write(job/"compilation.json", plan)
+    print("Opening:", plan["picks"], "after", plan["cover_frames"], "cover frames", flush=True)
     print("Selection:", plan["metric"], " / order:", plan["order_by"], flush=True)
     for r in plan["rows"][:plan["picks"]]:
         print(f"Match {r['no']} rally {r['rally']} · {r['seconds']} s · {r['note']}")

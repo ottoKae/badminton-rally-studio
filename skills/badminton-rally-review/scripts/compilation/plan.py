@@ -7,6 +7,8 @@ from pathlib import Path
 import subprocess as sp
 
 FPS = 60
+COVER_FRAMES = 2 * FPS
+OPENING = 10
 
 
 def read(path):
@@ -158,11 +160,27 @@ def segments(g, number):
                    side=r.get("side") or "", star=bool(r.get("star")), lead=False)
 
 
+def display_names(spec, inputs):
+    """Codex supplies reviewed initials for ambiguous names in the local manifest."""
+    aliases = spec.get("aliases", {})
+    names = {name for g in inputs for name in [g.get("partner"), *g.get("opponents", [])] if name}
+    result = {}
+    for name in names:
+        label = aliases.get(name, name).strip()
+        if not (label.isascii() and label.isalpha() and len(label) <= 5):
+            raise ValueError(f"Use initials or add a reviewed entry to aliases for {name}")
+        result[name] = label.upper()
+    return result
+
+
 def make_plan(manifest):
     spec = json.loads(read(manifest))
     if len(spec.get("matches", [])) < 2:
         raise ValueError("A compilation needs at least two independent matches")
     basis, inputs = ordered([prepare(g, manifest.parent) for g in spec["matches"]])
+    names = display_names(spec, inputs)
+    substitutions = sorted((n for n in names if not n.isascii() or n in spec.get("aliases", {})),
+                           key=len, reverse=True)
     matches, body, seen = [], [], {}
     for no, g in enumerate(inputs, 1):
         series = list(segments(g, no))
@@ -173,27 +191,35 @@ def make_plan(manifest):
         for field in ("hits", "exclude", "notes"):
             if not set(map(int, g.get(field, []))) <= valid:
                 raise ValueError(f"Unknown rally in {field} for match {no}")
+        for row in series:
+            for name in substitutions:
+                row["note"] = row["note"].replace(name, names[name])
         matches.append(dict(no=no, source=g["source"], fps=g.get("fps", FPS), hlg=g["hlg"],
+                            wide=bool(g.get("wide")),
                             codec=g["codec"], mode=g.get("mode") or "比赛", round=g.get("round"),
-                            partner=g.get("partner") or "", opponents=g.get("opponents", []),
+                            partner=names.get(g.get("partner"), ""),
+                            opponents=[names[n] for n in g.get("opponents", []) if n],
                             score=g.get("score"), count=len(series)))
         body.extend(series)
     pool = [r for r in body if r["eligible"]]
     if not pool:
         raise ValueError("No complete multi-shot rally found. Review the boundaries and shot counts")
     metric = "hits" if all(r["hits"] is not None for r in pool) else "seconds"
-    ranked = sorted(pool, key=lambda r: (r[metric], r["star"], r["seconds"]), reverse=True)
-    for r in ranked[:5]:
+    # Prefer reviewed highlights, then fill empty slots from the remaining complete rallies.
+    # Python's stable sort keeps recording order when both the evidence and duration tie.
+    ranked = sorted(pool, key=lambda r: (r["star"], r[metric], r["seconds"]), reverse=True)
+    for r in ranked[:OPENING]:
         r["selected"] = r["star"] = True
     opening = [dict(r, lead=True) for r in body if r.get("selected")]
     rows = opening + body
-    t = 0
+    t = COVER_FRAMES
     for i, r in enumerate(rows, 1):
         r.update(ix=i, begin=t, end=t+r["b"]-r["a"])
         t = r["end"]
     for g in matches:
         sub = [r for r in body if r["no"] == g["no"]]
         g.update(offset=sub[0]["begin"], limit=sub[-1]["end"], recap=[r["rally"] for r in sub if r["star"]])
-    return dict(title=spec.get("title") or "羽毛球比赛", player=spec.get("player") or "比赛",
+    return dict(title=spec.get("title") or "羽毛球交流赛", player=spec.get("player") or "Kae",
+                issue=spec.get("issue") or "第一期", cover_frames=COVER_FRAMES,
                 games=matches, rows=rows, picks=len(opening), header=body[0]["begin"], total=t,
                 metric=metric, order_by=basis)

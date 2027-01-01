@@ -1,6 +1,6 @@
 ---
 name: badminton-rally-review
-description: 多场独立比赛按实拍顺序合并快剪，自动精选最多 5 个多拍回合放在片头。Combine matches with five opening highlights. 个人动作捕捉、步法回位、肩髋转体和训练建议。Player pose and footwork analysis. 多人轮转赛、百分赛和多段续拍支持按阵容分轮、累计正字计分及争议球复核。Team rotation matches with cumulative scoring. Review a badminton video from a local path. Export rally cuts, shuttle trails, a WeChat Channels recap with slow motion and a 3:4 cover. 收到羽毛球比赛视频路径时，生成横版纯净快剪、战术分区复盘、视频号竖屏复盘、逐分解说、精彩慢放、片尾分析和交互复盘页。
+description: 用本地羽毛球录像或目录做快剪、球路跟踪、逐分复盘、个人动作分析、多人轮转计分。多场合辑默认采用 Kae 羽球日记，自动选出最多 10 个精彩多拍，生成视频号竖版、封面和离线回放页。Edit badminton rallies, combine matches with a top-ten opening reel, review shuttle trails, footwork and team rotation scoring.
 ---
 
 # Badminton Rally Studio 2.0 · 羽毛球逐分剪辑与复盘
@@ -19,7 +19,7 @@ description: 多场独立比赛按实拍顺序合并快剪，自动精选最多 
 
 ## 选择模式
 
-**多场独立比赛合辑**　用户要把多场比赛剪在一起、片头放精彩多拍或批量生成一个视频时，先读[多场比赛合并快剪](references/compilation.md)，用 `compile`。Codex 在本地整理每场的原片和回合表，按实战顺序合并。全片只选一次，默认最多 5 个完整多拍回合放在开头，正片保留这些球。核对拍数和动作证据，不能把相持秒数当作拍数。合辑独立输出视频、封面和可跳转的离线回放页，无需用户手填清单。单场续拍与累计轮转计分仍走各自流程。
+**多场独立比赛合辑**　用户给目录、要求合并独立场次或制作羽球日记时，先读[多场比赛合并快剪](references/compilation.md)，使用 `compile`。Codex 在本地核对实拍顺序、切点、署名和比分并整理清单。默认使用 Kae 羽球日记模板，先放 2 秒封面，再自动精选最多 10 个完整多拍，正片保留全部回合。输出动态比分牌、回合格网、按时长分段的时间轴、3:4 封面和离线回放页。用户只给路径时也按此流程完成合辑。单场续拍和累计计分轮转赛仍走各自流程。
 
 用户提到多人轮转、百分赛、团队接力或跨轮累计，或抽查发现持续换人且比分延续时，先读 [多人轮转剪辑与计分](references/rotation.md)。使用下方启动示例设置环境，**把示例最后一条扫描命令换成轮转赛扫描**。此模式由 Codex 根据实拍标注，始终按队伍计分。不要执行普通单双打的分局、个人归因和发布步骤。只换边、换球场或接续拍摄不等于换人。
 
