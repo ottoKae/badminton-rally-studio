@@ -6,6 +6,8 @@ import math
 from pathlib import Path
 import subprocess as sp
 
+from .scoring import pair, review
+
 FPS = 60
 COVER_FRAMES = 2 * FPS
 OPENING = 10
@@ -42,6 +44,8 @@ def previous_job(job):
         rows.append(dict(id=i, start=r["serve"], end=r["landing"], a=r["begin"], b=r["end"],
                          note=stars.get(i) or notes.get(i, {}).get("note", ""), star=i in stars,
                          side={"near": "近场", "far": "远场"}.get(side, ""),
+                         winner=raw.get("winner", "").strip(), status=raw.get("status", ""),
+                         gap_before=raw.get("gap_before", "").lower() in ("1", "true", "yes", "y"),
                          exclude=(raw.get("winner", "").strip().upper() == "LET"
                                   or raw.get("status", "").lower() == "let"
                                   or raw.get("boundary_uncertain", "").lower() in ("1", "true", "yes", "y"))))
@@ -59,7 +63,7 @@ def previous_edit(path):
     rows = [dict(id=r["id"], start=r["start"], end=r["end"],
                  a=r["in"] * (FPS // fps), b=r["out"] * (FPS // fps),
                  side=r.get("side", ""), note=r.get("note", ""), star=r.get("star", False),
-                 **{k: r[k] for k in ("hits", "exclude", "winner", "status", "boundary_uncertain") if k in r})
+                 **{k: r[k] for k in ("hits", "exclude", "winner", "status", "boundary_uncertain", "gap_before") if k in r})
             for r in data["seq"] if r["part"] == "全场"]
     if len(rows) != data["count"]:
         raise ValueError("Incomplete wide-edit timeline")
@@ -98,8 +102,7 @@ def prepare(spec, base):
     if not spec.get("rallies"):
         raise ValueError("No reviewed rallies in " + src.name)
     score = spec.get("score")
-    if score is not None and not (isinstance(score, list) and len(score) == 2
-                                  and all(type(x) is int and x >= 0 for x in score)):
+    if score is not None and not pair(score):
         raise ValueError("Supply the confirmed score [for, against] or omit it")
     opponents = spec.get("opponents", [])
     if (not isinstance(opponents, list) or len(opponents) > 2
@@ -181,9 +184,11 @@ def make_plan(manifest):
     names = display_names(spec, inputs)
     substitutions = sorted((n for n in names if not n.isascii() or n in spec.get("aliases", {})),
                            key=len, reverse=True)
-    matches, body, seen = [], [], {}
+    matches, body, seen, pending = [], [], {}, []
     for no, g in enumerate(inputs, 1):
         series = list(segments(g, no))
+        if review(g, no, series, FPS):
+            pending.append(no)
         if seen.get(g["source"], 0) > series[0]["a"]:
             raise ValueError("Repeated or overlapping source. Review the match list")
         seen[g["source"]] = series[-1]["b"]
@@ -222,4 +227,4 @@ def make_plan(manifest):
     return dict(title=spec.get("title") or "羽毛球交流赛", player=spec.get("player") or "Kae",
                 issue=spec.get("issue") or "第一期", cover_frames=COVER_FRAMES,
                 games=matches, rows=rows, picks=len(opening), header=body[0]["begin"], total=t,
-                metric=metric, order_by=basis)
+                metric=metric, order_by=basis, pending_scores=pending)

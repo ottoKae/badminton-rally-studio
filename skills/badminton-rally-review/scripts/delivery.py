@@ -38,7 +38,10 @@ def verify(folder):
     spec = read(folder/'delivery.json')
     require(spec['version']=='2.0' and spec['files'], 'No completed 2.0 delivery')
     if spec['storage']=='compilation':
-        require(set(spec['files'])=={'matches.mp4','review.html','cover.jpg'}, 'Incomplete compilation')
+        required = {'matches.mp4', 'review.html', 'cover.jpg'}
+        if spec.get('score_ledger'):
+            required.add('scores.csv')
+        require(set(spec['files']) == required, 'Incomplete compilation')
     else:
         required_media(spec)
     for rel, expected in spec['files'].items():

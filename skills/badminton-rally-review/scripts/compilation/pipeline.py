@@ -10,7 +10,8 @@ from PIL import Image
 
 import delivery
 from .movie import FF, chapters, render
-from .plan import COVER_FRAMES, OPENING, make_plan
+from .plan import COVER_FRAMES, FPS, OPENING, make_plan
+from .scoring import DISPLAY, NO_POINT, write_ledger
 
 
 def check(plan, out):
@@ -29,7 +30,7 @@ def check(plan, out):
                      "Cover or timeline gap")
 
     def source_cuts(group):
-        return [(r["no"], r["rally"], r["a"], r["b"]) for r in group]
+        return [[r[k] for k in ("no", "rally", "a", "b", *DISPLAY)] for r in group]
 
     delivery.require(0 < len(lead) <= OPENING and source_cuts(lead) == source_cuts(selected)
                      and all(r["eligible"] and r["lead"] for r in lead),
@@ -53,7 +54,11 @@ def check(plan, out):
     sp.run(FF + ["-i", path, "-map", "0:v:0", "-map", "0:a:0", "-f", "null", "-"], check=True)
     return dict(frames=count, seconds=count/60, chapters=len(data["chapters"]),
                 cover_frames=plan["cover_frames"], rallies=len(body), body_at=plan["header"]/60,
-                audio_seconds=float(a["duration"]), decoded=True)
+                audio_seconds=float(a["duration"]), decoded=True,
+                scores_synced=sum(r["decision"] != "off" for r in lead),
+                unscored=sum(r["decision"] in NO_POINT for r in body),
+                disputed=sum(r["decision"] == "unknown" for r in body),
+                resumed=sum(r["resumed"] for r in body))
 
 
 def run(spec, job, out, software, plan_only):
@@ -65,6 +70,11 @@ def run(spec, job, out, software, plan_only):
         print(f"Match {r['no']} rally {r['rally']} · {r['seconds']} s · {r['note']}")
     print(f"Body at {plan['header']/60:.3f} s | {len(plan['rows'])-plan['picks']} rallies; "
           f"total {plan['total']/60:.3f} s", flush=True)
+    if plan["pending_scores"]:
+        warning = f"Review each point in matches {plan['pending_scores']} or explicitly set score_mode off"
+        if not plan_only:
+            raise ValueError(warning)
+        print(warning)
     if plan_only:
         print("Plan only:", job/"compilation.json")
         return
@@ -72,19 +82,20 @@ def run(spec, job, out, software, plan_only):
     with TemporaryDirectory(dir=job) as scratch, TemporaryDirectory(dir=out.parent) as stage:
         folder = Path(stage) / "delivery"
         folder.mkdir()
+        write_ledger(plan, folder/"scores.csv", FPS)
         render(plan, Path(scratch), folder, software)
         info = check(plan, folder)
-        files = {n:delivery.digest(folder/n) for n in ("matches.mp4", "review.html", "cover.jpg")}
+        files = {n:delivery.digest(folder/n) for n in ("matches.mp4", "review.html", "cover.jpg", "scores.csv")}
         delivery.write(folder/"delivery.json",
                        dict(version="2.0", storage="compilation", rotation=False, files=files,
-                            metric=plan["metric"], picks=plan["picks"], checks=info))
+                            metric=plan["metric"], picks=plan["picks"], checks=info, score_ledger=True))
         delivery.verify(folder)
         delivery.write(job/"verification.json", dict(
             command=sys.argv, python=sys.version, platform=platform.platform(), seed=None,
             ffmpeg=sp.check_output(["ffmpeg", "-version"], encoding="utf8").splitlines()[0],
             input=delivery.digest(spec), timeline=delivery.digest(job/"compilation.json"),
             criteria="1080x2340/60 H.264, square pixels, exact frame count and chapters, stereo AAC within one frame, "
-                     "complete decode, 1080x1440 JPEG and verified file hashes.", result=info, files=files))
+                     "complete decode, matching opening scores, 1080x1440 JPEG and verified file hashes.", result=info, files=files))
         if out.exists():
             raise FileExistsError(out)
         folder.rename(out)

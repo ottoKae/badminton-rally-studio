@@ -42,7 +42,7 @@ video {display:block; aspect-ratio:6/13; width:100%; object-fit:contain}
 #speed {font-family:var(--mono); font-weight:600; color:var(--muted)}
 #error {font-size:14px; margin-top:10px}
 .title {justify-content:space-between; gap:8px}
-#now {display:flex; align-items:baseline; gap:16px; font-size:clamp(26px,2.6vw,38px); line-height:1.23; font-weight:700; white-space:nowrap}
+#now {display:flex; flex-wrap:wrap; min-width:0; align-items:baseline; gap:4px 16px; font-size:clamp(26px,2.6vw,38px); line-height:1.23; font-weight:700; white-space:nowrap}
 #now b {font:700 1.12em/1 var(--mono); color:var(--green); letter-spacing:-.05em}
 #now small {font-size:.61em; font-weight:500; color:var(--muted)}
 #now small b {color:inherit; letter-spacing:0}
@@ -102,7 +102,7 @@ footer {color:var(--muted); font-size:13px; line-height:1.8; padding-top:15px; b
  header {padding:18px 0}
  .word {font-size:54px}.name {font-size:28px}.vol {font-size:15px}
  main {gap:25px; grid-template-columns:minmax(278px,min(37%,calc(46.154vh - 87px))) minmax(0,1fr)}
- #now {gap:12px}#main {padding:0 11px; font-size:14px; gap:7px}
+ #now {column-gap:12px}#main {padding:0 11px; font-size:14px; gap:7px}
  #active {gap:6px; padding-inline:12px} #fixture {font-size:13px}
  #note {font-size:16px; gap:9px}
  .segments {column-gap:18px}.segments button {font-size:16px}.stats {gap:9px}
@@ -127,7 +127,7 @@ footer {color:var(--muted); font-size:13px; line-height:1.8; padding-top:15px; b
  .commands {padding:0 3%; border-bottom:1px solid var(--line)}
  .commands button {font-size:14px}
  aside {width:92%; margin:auto; padding-top:13px}
- #now {font-size:25px; gap:10px}
+ #now {font-size:25px; column-gap:10px}
  #main {font-size:14px; min-height:40px; padding:0 11px; gap:7px}
  #main svg {width:15px}
  #active {gap:6px; margin-top:9px; padding:9px 11px 11px}
@@ -142,11 +142,14 @@ footer {color:var(--muted); font-size:13px; line-height:1.8; padding-top:15px; b
  #lead .entry {grid-template-columns:23px minmax(0,1fr) 45px; font-size:15px}
  footer {font-size:12px}
 }
+@media(max-width:430px){
+ #now {font-size:clamp(19px,6vw,25px); column-gap:8px}
+ #main svg {display:none}
+}
 @media(max-width:374px){ video {height:51vh; height:51svh}
  .vol {font-size:13px}
  .commands button {font-size:13px}
- #now {font-size:23px; gap:8px}
- #main {font-size:13px; padding:0 9px}#main svg {display:none}
+ #main {font-size:13px; padding:0 9px}
  #active {gap:4px; padding-inline:8px}#ours,#theirs {font-size:14px}#result {font-size:28px}
  #note {gap:6px; font-size:14px}
  #featured,#note.idle {font-size:12px}
@@ -220,6 +223,13 @@ const score=g=>g.score ? g.score.join('∶') : ''
 const rivals=g=>g.opponents.filter(Boolean).join(' / ') || '对手'
 clips.forEach((r,j)=>{
  r.sec=r.begin/60
+ if(r.score_at!=null){
+  // Follow frame six of the roll or fade, compressed to fit short post-rolls.
+  const duration=r.score_after==null?10:29
+  const at=r.begin+r.score_at
+  const available=Math.min(duration,r.end-1-at)
+  r.updateFrame=at+Math.max(1,Math.round(6*available/duration))
+ }
  if(!r.lead && r.rally===1) games[r.no-1].ix=j
 })
 
@@ -284,19 +294,24 @@ function focusRow(id,idx){
   else b.removeAttribute('aria-current')
  })
 }
-function scoreboard(g){
+const noPoint={let:'重发',trial:'开场试发',interrupted:'发球中断'}
+function scoreboard(g,r,changed){
  const fixture=$('fixture'), result=$('result')
  fixture.replaceChildren([g.mode,g.round!=null?'第 '+g.round+' 轮':''].filter(Boolean).join(' · '))
- $('ours').replaceChildren(team(g))
- $('theirs').textContent=rivals(g)
  result.replaceChildren()
- if(!g.score){
+ if(!r.decision || r.decision==='off'){
   result.append(node('i','对','versus'))
   return
  }
+ const points=changed?r.score_after:r.score_before
+ let label='当前比分'
+ if(!points)label='比分待核'
+ else if(noPoint[r.decision])label=noPoint[r.decision]+' · 不计分'
+ else if(changed && r.rally===g.count)label='比赛结束'
+ else if(!changed && r.resumed)label='现场报分'
  if(fixture.textContent)fixture.append(' · ')
- fixture.append(node('b','终场比分'))
- const [a,b]=g.score
+ fixture.append(node('b',label))
+ const [a,b]=points || ['—','—']
  const digit=(x,y)=>node('span',x,(x>y?'winner ':'')+(x>=100?'long':''))
  result.append(digit(a,b),node('i','∶'),digit(b,a))
 }
@@ -305,8 +320,11 @@ function counter(tag,n,unit){
  el.append('第 ',node('b',pad(n)),' '+unit)
  return el
 }
-let pos=null,grp=-1
-function mark(j){
+let pos=null,grp=-1,updated=false
+function mark(j,changed=false){
+ if(pos===j && updated===changed)return
+ updated=changed
+ if(j>=0)scoreboard(games[clips[j].no-1],clips[j],changed)
  if(pos===j)return
  if(pos<opening && j>=opening)select(false)
  pos=j
@@ -322,6 +340,7 @@ function mark(j){
  }
  const r=clips[j],g=games[r.no-1]
  $('now').replaceChildren(counter('small',r.no,'场'),counter('span',r.rally,'回合'))
+ if(g.score)$('now').append(node('small','终场 '+score(g)))
  const note=$('note')
  note.classList.toggle('idle',!r.star)
  if(r.star){
@@ -334,7 +353,8 @@ function mark(j){
  }
  if(grp!==r.no){
   grp=r.no
-  scoreboard(g)
+  $('ours').replaceChildren(team(g))
+  $('theirs').textContent=rivals(g)
   $('balls').replaceChildren()
   $('balls').style.setProperty('--cols',Math.min(13,Math.ceil(g.count/4)))
   clips.slice(g.ix,g.ix+g.count).forEach((k,n)=>{
@@ -353,15 +373,25 @@ function seek(i){
  v.currentTime=clips[i].sec+.001
  v.play().catch(()=>{})
 }
-function sync(){
+function sync(seconds=v.currentTime){
  if(v.seeking)return
- if(v.currentTime<clips[0].sec)return mark(-1)
+ const frame=Math.floor(seconds*60+.0001)
+ if(frame<clips[0].begin)return mark(-1)
  let i=Math.max(0,pos)
- while(i>0 && clips[i].sec>v.currentTime+.001)i--
- while(i+1<clips.length && clips[i+1].sec<=v.currentTime+.001)i++
- mark(i)
+ while(i>0 && clips[i].begin>frame)i--
+ while(i+1<clips.length && clips[i+1].begin<=frame)i++
+ mark(i,clips[i].updateFrame!=null && frame>=clips[i].updateFrame)
 }
-v.ontimeupdate=v.onseeked=sync
+v.onseeked=v.onpause=v.onended=()=>sync()
+if(v.requestVideoFrameCallback){
+ const tick=(_,frame)=>{
+  if(!v.paused)sync(frame.mediaTime)
+  v.requestVideoFrameCallback(tick)
+ }
+ v.requestVideoFrameCallback(tick)
+}else{
+ v.ontimeupdate=()=>sync()
+}
 v.onerror=()=>$('error').hidden=false
 if(v.error)v.onerror()
 $('prev').onclick=()=>seek(pos-1)

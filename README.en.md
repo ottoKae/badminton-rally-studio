@@ -8,15 +8,17 @@ Give Codex a badminton recording or a folder of matches. It trims the wait betwe
 
 ### Multi-match edition · Kae Badminton Diary
 
-[![Halftone title card, opening highlights and a match with its final score and rally grid](docs/diary.webp)](docs/diary.webp)
+[![Cover, opening highlight and main cut showing the same rally score, with the final score beside the rally number](docs/diary.webp)](docs/diary.webp)
 
 - **WeChat Channels.** Episodes default to a 9:19.5 portrait layout. The scoreboard sits 88 px below the rally progress bar. The timeline leaves 420 px at the bottom for WeChat captions.
 - **Two-second cover.** A green halftone shuttle and brick-red lettering on warm white paper. Customize the byline, event and episode. A matching 3:4 cover is included.
 - **Top ten.** The opener favors long, starred rallies and uses duration when shot counts are incomplete. Up to ten picks play in recording order, each with a one-line note.
-- **Every rally.** The main cut keeps all points. The featured player stays on the left. Partners and opponents use uppercase initials. The timeline reflects actual playing time.
+- **Live score.** By default, Codex checks each rally against the footage. Kae’s team stays on the left even after changing ends. The score updates after each rally, with the final score beside the rally number. Opening highlights replay the original score changes without counting points twice.
+- **Disputed points.** Practice serves, lets and interrupted serves stay in the cut without adding points. If the call is unclear, Codex asks you first. If it remains unresolved, the current score stays hidden until the next clear score announcement.
+- **Full matches.** The main cut keeps every rally. Partners and opponents use uppercase initials. The timeline reflects actual playing time.
 - **Fixed layout.** Highlights and matches share a full-width 1080 × 608 court view. The scoreboard and timeline stay in place between matches. The match with the most rallies sets the grid for the whole episode. Shorter matches leave unused cells blank.
 
-[Compilation guide and selection rules](skills/badminton-rally-review/references/compilation.md)
+[Compilation guide, highlight selection and scoring](skills/badminton-rally-review/references/compilation.md)
 
 ### Single-match review
 
@@ -97,7 +99,7 @@ For best results, record both sidelines and baselines with a fixed camera. Use 1
 
 ## Outputs
 
-Open the new folder under `outputs/`. A compilation includes **`matches.mp4`** (1080 × 2340 at 60 fps), **`cover.jpg`** and **`review.html`**. Open the local player in a browser to jump to a highlight, match or rally.
+Open the new folder under `outputs/`. A compilation includes **`matches.mp4`** (1080 × 2340 at 60 fps), a cover image **`cover.jpg`**, a rally-by-rally score log **`scores.csv`** and an offline player **`review.html`**. Open the player in a browser to jump to a highlight, match or rally.
 
 Single-match exports include `trail-channels.mp4` and a clean landscape cut by default. You can request compact storage or keep the landscape trail video too.
 

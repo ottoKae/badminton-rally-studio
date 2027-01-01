@@ -10,6 +10,7 @@ import numpy as np
 
 from . import graphics, poster
 from .plan import FPS
+from .scoring import DISPLAY
 
 FF = ["ffmpeg", "-v", "error", "-xerror", "-y", "-nostdin"]
 COLOR = "format=yuv420p10le,zscale=transfer=bt709:primaries=bt709:matrix=bt709:npl=720,"
@@ -155,7 +156,7 @@ def render(plan, folder, out, software):
     public = {k:plan[k] for k in ("title", "issue", "player", "picks", "cover_frames", "header", "total")}
     public["games"] = [{k:g[k] for k in ("no", "mode", "round", "partner", "opponents", "score",
                                           "count", "offset", "limit", "recap")} for g in plan["games"]]
-    public["rows"] = [{k:r[k] for k in ("begin", "rally", "no", "lead", "note", "star")} for r in rows]
+    public["rows"] = [{k:r[k] for k in ("begin", "end", "rally", "no", "lead", "note", "star", *DISPLAY)} for r in rows]
     data = json.dumps(public, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
     template = Path(__file__).with_name("player.html").read_text(encoding="utf8")
     (out/"review.html").write_text(template.replace("__PLAN__", data), encoding="utf8")

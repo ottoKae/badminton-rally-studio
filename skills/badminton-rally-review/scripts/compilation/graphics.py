@@ -118,38 +118,74 @@ def _team(c, center, names, brand=False):
     c.text(x+u+36, 1194, b, 40, INK, 'number', width=v)
 
 
-def _score(c, plan, game, r):
+def _digits(c, x, value, ink):
+    digits = str(value)
+    step = min(64, 144 / len(digits))
+    for j, digit in enumerate(digits):
+        c.text(x+(j-(len(digits)-1)/2)*step, 1195, digit, round(114*step/64), ink, 'number', 'c')
+
+
+def _score(c, plan, game, r, after=False):
     c.box(72, 1038, 1008, 1282, 24, WHITE)
-    if not r:
-        return
-    detail = f"第 {r['rally']:02d} 回合" if r['lead'] else game['mode']
     c.text(108, 1082, f"第 {r['no']:02d} 场", 40, INK, 'medium', width=276)
-    c.text(972, 1082, detail, 38, MUTED, 'medium', 'r', 278)
+    c.text(972, 1082, game['mode'], 38, MUTED, 'medium', 'r', 278)
     _team(c, 210, [plan['player'], game['partner']], True)
     _team(c, 870, game['opponents'])
-    score = game['score']
-    if score is None:
+    if r.get('decision', 'off') == 'off':
         c.text(540, 1082, '对阵', 36, MUTED, 'medium', 'c')
         c.text(540, 1194, 'VS', 76, MUTED, 'number', 'c')
         return
-    c.text(540, 1082, '终场比分', 36, MUTED, 'medium', 'c')
-    for x, value in zip((432, 648), score):
-        won = value > min(score)
-        c.box(x-84, 1128, x+84, 1260, 14, '#D5E9DE' if won else '#EEF1EE')
-        digits = str(value)
-        step = min(64, 144 / len(digits))
-        for j, digit in enumerate(digits):
-            c.text(x+(j-(len(digits)-1)/2)*step, 1195, digit, round(114*step/64),
-                   GREEN if won else INK, 'number', 'c')
+    score = r['score_after' if after else 'score_before']
+    title = '当前比分'
+    if score is None:
+        title = '比分待核'
+    elif after and r['rally'] == game['count']:
+        title = '比赛结束'
+    elif r['resumed'] and not after:
+        title = '现场报分'
+    c.text(540, 1082, title, 36, MUTED, 'medium', 'c')
+    for side, x in enumerate((432, 648)):
+        ahead = score is not None and score[side] > score[1-side]
+        c.box(x-84, 1128, x+84, 1260, 14, '#D5E9DE' if ahead else '#EEF1EE')
+        if score is None:
+            c.box(x-30, 1190, x+30, 1199, 4, '#87978E')
+        else:
+            _digits(c, x, score[side], GREEN if ahead else INK)
     for y in (1178, 1210):
         c.draw.ellipse([c.xy(534, y-6), c.xy(546, y+6)], '#6E7E75')
 
 
+def _rally_title(c, plan, game, r):
+    c.text(72, 1378, f"第 {r['rally']:02d} 回合", 54, GREEN, 'bold', width=270)
+    if game['score'] is not None:
+        ours, theirs = game['score']
+        c.box(359, 1357, 361, 1400, 1, '#C4D1CA')
+        c.text(393, 1379, '终场', 37, MUTED, 'book')
+        c.text(534, 1380, ours, 42, '#4F5E55', 'number', 'r', 64)
+        c.text(550, 1379, ':', 37, MUTED, 'number', 'c')
+        c.text(568, 1380, theirs, 42, '#4F5E55', 'number', width=64)
+    label = {'let': '重发', 'trial': '开场试发', 'interrupted': '发球中断'}.get(r.get('decision'))
+    if r['lead']:
+        c.star(695, 1379, 19, RED)
+        c.text(728, 1378, '多拍精选', 38, RED, 'bold')
+        c.text(1008, 1379, f"{r['ix']:02d}/{plan['picks']:02d}", 37, MUTED, 'regular', 'r')
+    elif label:
+        c.text(1008, 1379, label+' · 不计分', 36, MUTED, 'medium', 'r')
+    elif r['star']:
+        note = r['note'] or '精彩回合'
+        width = 338 if game['score'] is not None else 506
+        lines = note.split('，', 1) if font('medium', 64).getlength(note)/2 > width else [note]
+        for k, line in enumerate(lines):
+            y = 1379 if len(lines) == 1 else 1356+43*k
+            w = c.text(1008, y, line, 37 if len(lines) == 1 else 34, RED, 'medium', 'r', width)
+            if not k:
+                c.star(981-w, y, 16, RED)
+    else:
+        c.text(1008, 1379, f"共 {game['count']} 回合", 37, MUTED, 'book', 'r')
+
+
 def _lead(c, plan, r):
     count = plan['picks']
-    c.star(95, 1379, 23, RED)
-    c.text(137, 1378, '多拍精选', 46, RED, 'bold')
-    c.text(1008, 1379, f"{r['ix']:02d} / {count:02d}", 42, MUTED, 'regular', 'r')
     note = r['note'].strip()
     if not note:
         note = f"双方共 {r['hits']} 拍" if r.get('hits') else f"相持 {r['seconds']:.1f} 秒"
@@ -168,13 +204,6 @@ def _lead(c, plan, r):
 
 def _board(c, game, r, longest):
     count, current = game['count'], r['rally']
-    c.text(72, 1378, f'第 {current:02d} 回合', 54, GREEN, 'bold', width=354)
-    if r['star']:
-        w = c.text(1008, 1379, r['note'] or '精彩回合', 39, RED, 'medium', 'r', 506)
-        c.star(974-w, 1380, 18, RED)
-    else:
-        c.text(1008, 1379, f'共 {count} 回合', 37, MUTED, 'book', 'r')
-
     # Fix the cell geometry for this film. Scroll only within the current match.
     cols = min(13, ceil(longest/4)) if longest < 100 else 10
     rows, visible = ceil(count/cols), min(4, ceil(longest/cols))
@@ -253,11 +282,12 @@ def _caption_area():
     return image.resize((W, CAPTION_H), Image.Resampling.LANCZOS)
 
 
-def _lower(plan, row):
+def _lower(plan, row, after=False):
     c = _Canvas(TOP, H-TOP)
     game = plan['games'][row['no']-1] if row else None
-    _score(c, plan, game, row)
     if row:
+        _score(c, plan, game, row, after)
+        _rally_title(c, plan, game, row)
         if row['lead']:
             _lead(c, plan, row)
         else:
@@ -268,21 +298,19 @@ def _lower(plan, row):
     return image
 
 
-def panel(plan, row):
+def panel(plan, row, after=False):
     """Settled graphic, with room for the moving court and its progress bar."""
     im = Image.new('RGB', (W, H), PAPER)
     im.paste(header(plan))
-    im.paste(_lower(plan, row), (0, TOP))
+    im.paste(_lower(plan, row, after), (0, TOP))
     return im
 
 
-# Transition windows in the composited 60 fps frame. Fade each score to a blank
-# card so that a score from the previous game never appears over the next court.
+# Only the grid, commentary and chapter rail may fade across a cut. The score
+# and rally number always belong to the court on the current frame.
 _REGIONS = {
-    'card': (0, 1022, W, 1298), 'grid': (0, 1458, W, 1798),
-    'title': (0, 1324, W, 1432), 'rail': (0, 1822, W, RAIL_END),
+    'grid': (0, 1458, W, 1798), 'rail': (0, 1822, W, RAIL_END),
     'caption': (0, 1446, W, 1556), 'times': (0, 1578, W, 1798),
-    'number': (0, 1324, 436, 1432), 'note': (436, 1324, W, 1432),
 }
 
 
@@ -295,32 +323,76 @@ def _mix(row, before, after, n, tail):
     def same_game(other):
         return other and not row['lead'] and not other['lead'] and row['no'] == other['no']
 
-    same, continuing = same_game(before), same_game(after)
-    change, leaving = before and not same, after and not continuing
-
-    def gate(start, end):
-        return min(_ease((n+1)/start) if change else 1, _ease((tail+1)/end) if leaving else 1)
-
-    layers = {'card': (False, gate(9, 8))}
+    same = same_game(before)
+    change, leaving = before and not same, after and not same_game(after)
+    layers = {}
     if row['lead']:
         layers['caption'] = False, min(_ease((n+1)/15), _ease((tail+1)/6))
-        layers['title'] = False, gate(6, 6)
         if before and n < 9:
             layers['times'] = True, _ease((n+1)/9)
         elif after and not after['lead']:
             layers['times'] = False, _ease((tail+1)/6)
     else:
-        layers['grid'] = (True, _ease((n+1)/9)) if same and n < 9 else (False, gate(7, 6))
-        layers['number'] = False, min(_ease((n+1)/(5 if same else 7)), _ease((tail+1)/5) if after else 1)
-        if row['star']:
-            layers['note'] = False, min(_ease((n-1)/16), _ease((tail+1)/7) if after else 1)
-        else:
-            fade_in = _ease((n+1)/7) if not same or before['star'] else 1
-            fade_out = _ease((tail+1)/5) if after and (not continuing or after['star']) else 1
-            layers['note'] = False, min(fade_in, fade_out)
+        gate = min(_ease((n+1)/7) if change else 1, _ease((tail+1)/6) if leaving else 1)
+        layers['grid'] = (True, _ease((n+1)/9)) if same and n < 9 else (False, gate)
         if change:
             layers['rail'] = True, _ease((n+1)/9)
     return tuple((k, prior, round(alpha, 5)) for k, (prior, alpha) in layers.items() if alpha < 1)
+
+
+@lru_cache(maxsize=64)
+def _digit_mask(value):
+    c = _Canvas(1129, 126)
+    c.draw.rectangle((0, 0, W*2, 252), fill='black')
+    _digits(c, 432, value, WHITE)
+    return c.finish().crop((358, 0, 506, 126)).convert('L')
+
+
+def _roll(before, after, row):
+    """Roll the changed digits only, then ease the mint highlight away."""
+    side = 0 if row['decision'] == 'for' else 1
+    x = (432, 648)[side]
+    old, new = row['score_before'][side], row['score_after'][side]
+    left = 75 if 10 <= old < 100 and old//10 == new//10 else 0
+    box = (x-74+left, 129, x+74, 255)
+    mask = Image.new('L', (148-left, 252))
+    for j, value in enumerate((old, new)):
+        mask.paste(_digit_mask(value).crop((left, 0, 148, 126)), (0, 126*j))
+    inks = [ImageColor.getrgb(GREEN if s[side] > s[1-side] else INK)
+            for s in (row['score_before'], row['score_after'])]
+    flash = Image.new('L', (168, 132))
+    ImageDraw.Draw(flash).rounded_rectangle((0, 0, 167, 131), 14, fill=255)
+    for q in (1, 3, 5, 7, 9, 11, 12, 15, 18, 21, 24, 27, 29):
+        a = _ease(q/12)
+        frame = Image.blend(before, after, a) if q < 12 else after.copy()
+        if q < 12:
+            dy = round(126*a)
+            frame.paste(frame.getpixel((x-79, 195)), box)
+            ink = tuple(round(p*(1-a)+v*a) for p, v in zip(*inks))
+            frame.paste(ink, box, mask.crop((0, dy, 148-left, 126+dy)))
+        level = _ease(q/9) if q < 9 else 1-_ease((q-9)/20)
+        frame.paste('#95CDAE', (x-84, 128, x+84, 260), flash.point(lambda p: round(.18*p*level)))
+        yield q, frame
+
+
+def _score_steps(plan, row, settled, count):
+    at = row.get('score_at')
+    if at is None:
+        return {}
+    game = plan['games'][row['no']-1]
+    before = settled.crop((0, 1000-TOP, W, 1288-TOP))
+    c = _Canvas(1000, 288)
+    _score(c, plan, game, row, after=True)
+    after = c.finish()
+    if row['score_after'] is None or row['score_before'] is None:
+        duration = 10
+        changes = ((q, Image.blend(before, after, _ease(q/duration))) for q in range(1, duration+1))
+    else:
+        duration = 29
+        changes = _roll(before, after, row)
+    # A short post-roll must settle before the cut, never before the point ends.
+    available = min(duration, count-1-at)
+    return {at+max(1, round(q*available/duration)): image for q, image in changes}
 
 
 def transitions(plan, row):
@@ -330,22 +402,28 @@ def transitions(plan, row):
     after = rows[j+1] if j+1 < len(rows) else None
     count = row['end'] - row['begin']
     settled = _lower(plan, row)
-    if count < 30:
-        # Keep very short points readable instead of cutting during an entrance.
-        yield settled, count
-        return
-    # The middle is stationary. Evaluate only the first 20 and last 10 frames.
+    steps = _score_steps(plan, row, settled, count)
+    # Merge independent score events with the entrance and exit transitions.
+    events = {0, count, *steps}
+    if count >= 30:
+        events.update(range(20))
+        events.update(range(count-10, count))
+    events = sorted(events)
     holds = []
-    for n in [*range(20), *range(count-10, count)]:
-        mix = _mix(row, before, after, n, count-1-n)
-        duration = count-29 if n == 19 else 1
-        if holds and holds[-1][0] == mix:
-            holds[-1][1] += duration
+    card = None
+    for n, stop in zip(events, events[1:]):
+        mix = _mix(row, before, after, n, count-1-n) if count >= 30 else ()
+        if n in steps:
+            card = steps[n]
+        if holds and holds[-1][0] == mix and n not in steps:
+            holds[-1][2] += stop-n
         else:
-            holds.append([mix, duration])
+            holds.append([mix, card, stop-n])
     sources = {}
-    for mix, duration in holds:
+    for mix, card, duration in holds:
         frame = settled.copy()
+        if card is not None:
+            frame.paste(card, (0, 1000-TOP))
         for region, prior, alpha in mix:
             if prior not in sources:
                 sources[prior] = _lower(plan, before if prior else None)
