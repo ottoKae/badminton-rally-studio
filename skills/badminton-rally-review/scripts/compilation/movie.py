@@ -134,9 +134,8 @@ def assemble(plan, folder, video):
 
 def render(plan, folder, out, software):
     count = plan["cover_frames"]
-    slide = poster.cover(plan, height=1920)
-    slide.save(folder/"title.png")
-    slide.crop((0, 240, 1080, 1680)).save(out/"cover.jpg", quality=94, subsampling=0)
+    poster.cover(plan, height=graphics.H).save(folder/"title.png")
+    poster.cover(plan, height=1440).save(out/"cover.jpg", quality=94, subsampling=0)
     encode(["-framerate", "60", "-i", folder/"title.png"],
            f"[0:v]scale=out_color_matrix=bt709,format=yuv420p,setsar=1,loop=loop={count-1}:size=1:start=0,"
            "settb=1/60,setpts=N[out]", count, software, folder/"000000.mp4")

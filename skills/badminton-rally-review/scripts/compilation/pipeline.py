@@ -35,8 +35,8 @@ def check(plan, out):
                      and all(r["eligible"] and r["lead"] for r in lead),
                      "Opening does not match the selected rallies in the body")
     delivery.require((v["codec_name"], v["width"], v["height"], v["avg_frame_rate"],
-                      v["display_aspect_ratio"], int(v["nb_frames"])) ==
-                     ("h264", 1080, 1920, "60/1", "9:16", count), "Wrong video format, frame count or rate")
+                      v["display_aspect_ratio"], v["sample_aspect_ratio"], int(v["nb_frames"])) ==
+                     ("h264", 1080, 2340, "60/1", "6:13", "1:1", count), "Wrong video format, frame count or rate")
     delivery.require(a["codec_name"] == "aac" and a["sample_rate"] == "48000"
                      and a["channels"] == 2, "Wrong audio format")
     for s in (v, a):
@@ -83,7 +83,7 @@ def run(spec, job, out, software, plan_only):
             command=sys.argv, python=sys.version, platform=platform.platform(), seed=None,
             ffmpeg=sp.check_output(["ffmpeg", "-version"], encoding="utf8").splitlines()[0],
             input=delivery.digest(spec), timeline=delivery.digest(job/"compilation.json"),
-            criteria="1080x1920/60 H.264, exact frame count and chapters, stereo AAC within one frame, "
+            criteria="1080x2340/60 H.264, square pixels, exact frame count and chapters, stereo AAC within one frame, "
                      "complete decode, 1080x1440 JPEG and verified file hashes.", result=info, files=files))
         if out.exists():
             raise FileExistsError(out)

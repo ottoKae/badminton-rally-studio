@@ -3,7 +3,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-from .graphics import font
+from .graphics import H, W, font
 
 GREEN, VERMILION = '#026139', '#AD2B18'
 
@@ -38,14 +38,26 @@ def _label(page, text, size, color, box, *, wordmark=False, right=False):
 
 
 def cover(plan, height=1440):
-    """The 3:4 poster is an exact centre crop of the 9:16 opening frame."""
-    if height not in (1440, 1920):
-        raise ValueError('Choose a 1440 px share cover or a 1920 px title frame')
+    """Keep the 3:4 share crop independent of the extra paper and court in the film."""
+    if height not in (1440, 1920, H):
+        raise ValueError(f'Choose a height of 1440, 1920 or {H}')
     with Image.open(Path(__file__).with_name('shuttle.webp')) as art:
         page = art.convert('RGB').resize((1080, 1920), Image.Resampling.LANCZOS)
     _label(page, plan['player'], 414, GREEN, (49, 347, 658, 288), wordmark=True)
     _label(page, plan['issue'], 87, VERMILION, (738, 337, 294, 80), right=True)
     _label(page, '羽球日记', 130, VERMILION, (48, 666, 516, 124))
     _label(page, plan['title'], 40, GREEN, (49, 811, 583, 42))
+    if height == H:
+        # Extend the plain edges without cropping the artwork or stretching the lettering.
+        title = Image.new('RGB', (W, H))
+        title.paste(page.crop((0, 0, W, 136)).transpose(Image.Transpose.FLIP_TOP_BOTTOM))
+        title.paste(page.crop((0, 0, W, 1916)), (0, 136))
+        tile = page.crop((0, 1772, W//2, 1916))
+        band = Image.new('RGB', (W, tile.height))
+        band.paste(tile)
+        band.paste(tile.transpose(Image.Transpose.FLIP_LEFT_RIGHT), (W//2, 0))
+        title.paste(band.transpose(Image.Transpose.FLIP_TOP_BOTTOM), (0, H-2*tile.height))
+        title.paste(band, (0, H-tile.height))
+        return title
     top = (1920 - height)//2
     return page.crop((0, top, 1080, top + height))
