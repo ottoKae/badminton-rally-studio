@@ -12,7 +12,8 @@ Give Codex a badminton recording or a folder of matches. It trims the wait betwe
 
 - **Two-second cover.** A green halftone shuttle and brick-red lettering on warm white paper. Customize the byline, event and episode. A matching 3:4 cover is included.
 - **Top ten.** The opener favors starred rallies with long exchanges. It uses rally duration when complete shot counts are unavailable. Up to ten picks play in recording order.
-- **Every rally.** The main cut keeps all points. The featured player stays on the left. Partners and opponents use uppercase initials. Final scores fade in at each match change, the grid follows each rally and the timeline reflects actual playing time.
+- **Every rally.** The main cut keeps all points. The featured player stays on the left. Partners and opponents use uppercase initials. The timeline reflects actual playing time.
+- **Fixed layout.** Highlights and matches share a full-width 1080 × 608 court view. The scoreboard and progress bar stay in place between matches. The match with the most rallies sets the grid for the whole episode. Shorter matches leave unused cells blank.
 
 [Compilation guide and selection rules](skills/badminton-rally-review/references/compilation.md)
 

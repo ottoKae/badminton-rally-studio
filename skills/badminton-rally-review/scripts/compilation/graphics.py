@@ -6,7 +6,9 @@ from PIL import Image, ImageDraw, ImageFont
 
 from .plan import FPS
 
-W, H, TOP = 1080, 1920, 906
+W, H = 1080, 1920
+HEADER_H, COURT_H, BAR_H = 254, 608, 6
+TOP = HEADER_H + COURT_H + BAR_H
 PAPER, WHITE, INK, MUTED = '#F4F5F2', '#FFFFFF', '#202824', '#626D67'
 GREEN, RED = '#086646', '#A13F31'
 _WEIGHTS = {'book': 450, 'medium': 540, 'bold': 650, 'serif': 760}
@@ -82,7 +84,7 @@ class _Canvas:
 
 
 def header(plan):
-    c = _Canvas(0, 216)
+    c = _Canvas(0, HEADER_H)
     brand = c.text(72, 82, plan['player'], 96, GREEN, 'word', width=620)
     c.text(82+brand, 85, '羽球日记', 62, INK, 'serif')
     issue = c.text(1008, 160, plan['issue'], 36, MUTED, 'medium', 'r', 236)
@@ -165,7 +167,7 @@ def _lead(c, plan, r):
                'mono' if active else 'regular', 'c', 150)
 
 
-def _board(c, game, r):
+def _board(c, game, r, longest):
     count, current = game['count'], r['rally']
     c.text(72, 1296, f'第 {current:02d} 回合', 54, GREEN, 'bold', width=354)
     if r['star']:
@@ -174,11 +176,11 @@ def _board(c, game, r):
     else:
         c.text(1008, 1297, f'共 {count} 回合', 37, MUTED, 'book', 'r')
 
-    # Up to four rows. Scroll by complete rows as the current rally approaches the edge.
-    cols = min(13, ceil(count/4)) if count < 100 else 10
-    rows = ceil(count/cols)
+    # Fix the cell geometry for this film. Scroll only within the current match.
+    cols = min(13, ceil(longest/4)) if longest < 100 else 10
+    rows, visible = ceil(count/cols), min(4, ceil(longest/cols))
     start = max(0, min(rows-4, (current-1)//cols-1)) * cols
-    dx, dy = 936/cols, 360/min(4, rows)
+    dx, dy = 936/cols, 360/visible
     c.box(72, 1368, 1008, 1728, 18, WHITE)
     if current > start+1:
         # Draw the completed prefix through a rounded mask to preserve the outer corners.
@@ -187,14 +189,14 @@ def _board(c, game, r):
         done, partial = divmod(current-1-start, cols)
         d = ImageDraw.Draw(mask)
         d.rectangle((round(partial*dx*2)+1, round(done*dy*2)+1, 1872, 720), fill=0)
-        if done+1 < min(rows, 4):
+        if done+1 < visible:
             d.rectangle((0, round((done+1)*dy*2)+1, 1872, 720), fill=0)
         c.image.paste('#E5EEE9', c.xy(72, 1368), mask)
     c.box(72, 1368, 1008, 1728, 18, None, '#CFD9D2')
     for j in range(1, cols):
         x = 72 + j*dx
         c.draw.line([c.xy(x, 1369), c.xy(x, 1727)], '#D2DED7', 4)
-    for j in range(1, min(rows, 4)):
+    for j in range(1, visible):
         y = 1368 + j*dy
         c.draw.line([c.xy(73, y), c.xy(1007, y)], '#D2DED7', 4)
     for i in range(start, min(count, start+4*cols)):
@@ -241,7 +243,7 @@ def _lower(plan, row):
         if row['lead']:
             _lead(c, plan, row)
         else:
-            _board(c, game, row)
+            _board(c, game, row, max(g['count'] for g in plan['games']))
         _timeline(c, plan, 0 if row['lead'] else row['no'])
     return c.finish()
 
@@ -304,7 +306,7 @@ def _mix(row, before, after, n, tail):
 
 
 def transitions(plan, row):
-    """Yield (1080×1014 RGB image, held frames) for a single rally."""
+    """Yield (lower panel image, held frames) for a single rally."""
     rows, j = plan['rows'], row['ix'] - 1
     before = rows[j-1] if j else None
     after = rows[j+1] if j+1 < len(rows) else None

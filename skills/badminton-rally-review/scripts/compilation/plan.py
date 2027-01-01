@@ -195,7 +195,7 @@ def make_plan(manifest):
             for name in substitutions:
                 row["note"] = row["note"].replace(name, names[name])
         matches.append(dict(no=no, source=g["source"], fps=g.get("fps", FPS), hlg=g["hlg"],
-                            wide=bool(g.get("wide")),
+                            wide=True,  # Shared full-width court in the opening and every match.
                             codec=g["codec"], mode=g.get("mode") or "比赛", round=g.get("round"),
                             partner=names.get(g.get("partner"), ""),
                             opponents=[names[n] for n in g.get("opponents", []) if n],

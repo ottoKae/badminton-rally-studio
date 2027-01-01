@@ -44,8 +44,8 @@ def plates(plan, row, temp):
     on, off = bytes.fromhex(graphics.GREEN[1:]), bytes.fromhex("ced5cf")
     with (temp/"progress.rgb").open("wb") as f:
         for n in range(1, count+1):
-            x = round(1080*n/count)
-            f.write(on*x + off*(1080-x))
+            x = round(graphics.W*n/count)
+            f.write(on*x + off*(graphics.W-x))
 
 
 def clip(plan, row, folder, software):
@@ -54,34 +54,29 @@ def clip(plan, row, folder, software):
     first = row["a"] - seek*FPS
     count = row["end"] - row["begin"]
     source = ["-ss", str(seek), "-t", str(count/FPS+3), "-i", game["source"]]
-    # Wide games keep the sidelines. Both framings share the same score and grid coordinates.
-    wide = game["wide"]
-    size = "1080x608" if wide else "1216x684"
+    size = f"{graphics.W}x{graphics.COURT_H}"
     resize = "scale="+size+":flags=lanczos,"
     decoder = []
     if not software and game["codec"] in ("hevc", "h264"):
         decoder = ["-hwaccel", "cuda", "-c:v", game["codec"]+"_cuvid", "-resize", size]
         resize = ""
     color = COLOR if game["hlg"] else ""
-    crop = "" if wide else "crop=1080:684:68:0,"
-    pad = "pad=1080:1052:0:38:color=0xf4f5f2," if wide else ""
-    top = "pad=1080:254:0:0:color=0xf4f5f2," if wide else ""
     clock = "setsar=1,settb=1/60,setpts=N"
     rgb = "scale=out_color_matrix=bt709,format=yuv420p,"
     chain = (
         f"[0:v:0]fps={game['fps']}:start_time=0,fps=60:start_time=0,"
         f"trim=start_frame={first}:end_frame={first+count},"
-        f"{color}{resize}{crop}format=yuv420p,{clock}[play];"
-        f"[1:v]format=rgb24,{pad}{rgb}fps=60:start_time=0,trim=end_frame={count},{clock}[bt];"
-        f"[2:v]scale=1080:6:flags=neighbor:out_color_matrix=bt709,format=yuv420p,{clock}[bar];"
-        f"[3:v]format=rgb24,{top}{rgb}loop=loop={count-1}:size=1:start=0,{clock}[hd];"
+        f"{color}{resize}format=yuv420p,{clock}[play];"
+        f"[1:v]format=rgb24,{rgb}fps=60:start_time=0,trim=end_frame={count},{clock}[bt];"
+        f"[2:v]scale={graphics.W}:{graphics.BAR_H}:flags=neighbor:out_color_matrix=bt709,format=yuv420p,{clock}[bar];"
+        f"[3:v]format=rgb24,{rgb}loop=loop={count-1}:size=1:start=0,{clock}[hd];"
         "[hd][play][bar][bt]vstack=inputs=4:shortest=1,setsar=1[out]")
     with TemporaryDirectory(dir=folder) as temp:
         temp = Path(temp)
         plates(plan, row, temp)
         inputs = decoder + source + [
             "-threads", "2", "-f", "concat", "-safe", "0", "-i", temp/"plates.txt",
-            "-f", "rawvideo", "-s", "1080x1", "-pixel_format", "rgb24", "-framerate", "60",
+            "-f", "rawvideo", "-s", f"{graphics.W}x1", "-pixel_format", "rgb24", "-framerate", "60",
             "-i", temp/"progress.rgb", "-framerate", "60", "-i", folder/"header.png"]
         encode(inputs, chain, count, software, folder/f"{row['ix']:06d}.mp4")
 
